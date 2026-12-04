@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Panda Pop — Tienda Oficial</title>
+    <meta name="description" content="Catálogo oficial de Panda Pop conectado en tiempo real con Shopify." />
+    <meta property="og:title" content="Panda Pop — Tienda Oficial" />
+    <meta property="og:description" content="Catálogo oficial de Panda Pop conectado en tiempo real con Shopify." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body class="locked">
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

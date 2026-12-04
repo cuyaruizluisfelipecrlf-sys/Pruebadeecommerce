@@ -1,0 +1,6 @@
+{
+  "name": "Woofle",
+  "description": "Five grain-free dog treat recipes, baked in small batches.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
