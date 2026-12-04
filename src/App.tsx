@@ -60,10 +60,11 @@ function isSafeHttpsUrl(url?: string | null): url is string {
 function xhrRequest(
   url: string,
   init?: RequestInit,
-): Promise<{ status: number; ok: boolean; contentType: string; text: string }> {
+): Promise<{ status: number; ok: boolean; contentType: string; responseUrl: string; text: string }> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open((init?.method || 'GET').toUpperCase(), url, true);
+    xhr.withCredentials = true;
     if (init?.headers && typeof init.headers === 'object' && !Array.isArray(init.headers)) {
       for (const [k, v] of Object.entries(init.headers as Record<string, string>)) {
         xhr.setRequestHeader(k, v);
@@ -75,6 +76,7 @@ function xhrRequest(
         status: xhr.status,
         ok: xhr.status >= 200 && xhr.status < 300,
         contentType: xhr.getResponseHeader('content-type') || '',
+        responseUrl: xhr.responseURL || url,
         text: xhr.responseText || '',
       });
     };
@@ -82,6 +84,31 @@ function xhrRequest(
     xhr.ontimeout = () => reject(new Error('Tiempo de espera agotado al conectar con el servidor.'));
     xhr.send(typeof init?.body === 'string' ? init.body : null);
   });
+}
+
+function describeHtmlApiResponse(status: number, responseUrl: string, html: string): string {
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+  const isGithubPages = host.endsWith('github.io');
+  const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
+  const pageTitle = titleMatch ? titleMatch[1].trim() : '';
+
+  if (
+    responseUrl.includes('__cookie_check') ||
+    responseUrl.includes('applet-auth-bridge') ||
+    /cookie check/i.test(pageTitle)
+  ) {
+    return 'El navegador bloqueó las cookies de sesión en esta vista previa (frecuente en modo Incógnito). Permite las cookies del sitio o abre la URL directa de la app en una pestaña nueva.';
+  }
+
+  if (isGithubPages || status === 404) {
+    return 'Esta página está servida sin backend Express activo (por ejemplo, GitHub Pages estático), por lo que no existe la ruta /api/shopify/catalog. Ábrela desde el servidor Express en Google AI Studio o Cloud Run.';
+  }
+
+  if (/warming up|warmup/i.test(html) || /warming up/i.test(pageTitle)) {
+    return 'El servidor aún está iniciando. Espera unos segundos y presiona Reintentar.';
+  }
+
+  return `El servidor devolvió HTML (HTTP ${status}${pageTitle ? `: ${pageTitle}` : ''}) en lugar de JSON. Recarga la página o verifica que el backend Express esté ejecutándose.`;
 }
 
 async function apiRequestJson<T>(
@@ -95,13 +122,19 @@ async function apiRequestJson<T>(
     let status = 0;
     let ok = false;
     let contentType = '';
+    let responseUrl = url;
     let text = '';
 
     try {
-      const res = await fetch(url, { ...init, cache: 'no-store' });
+      const res = await fetch(url, {
+        ...init,
+        cache: 'no-store',
+        credentials: 'include',
+      });
       status = res.status;
       ok = res.ok;
       contentType = res.headers.get('content-type') || '';
+      responseUrl = res.url || url;
       text = await res.text();
     } catch {
       try {
@@ -109,6 +142,7 @@ async function apiRequestJson<T>(
         status = fallback.status;
         ok = fallback.ok;
         contentType = fallback.contentType;
+        responseUrl = fallback.responseUrl;
         text = fallback.text;
       } catch (xhrErr) {
         lastError =
@@ -124,21 +158,26 @@ async function apiRequestJson<T>(
     }
 
     const trimmed = text.trimStart();
+    const lower = trimmed.slice(0, 64).toLowerCase();
     const isHtml =
       contentType.includes('text/html') ||
-      trimmed.startsWith('<!doctype') ||
-      trimmed.startsWith('<html') ||
-      trimmed.startsWith('<');
+      lower.startsWith('<!doctype') ||
+      lower.startsWith('<html') ||
+      lower.startsWith('<');
 
     if (isHtml) {
-      lastError = new Error('El servidor está iniciando, reintentando conexión...');
-      if (attempt < maxAttempts - 1) {
+      const msg = describeHtmlApiResponse(status, responseUrl, text);
+      const isStaticOrCookieBlock =
+        status === 404 ||
+        (typeof window !== 'undefined' && window.location.hostname.endsWith('github.io')) ||
+        responseUrl.includes('__cookie_check') ||
+        responseUrl.includes('applet-auth-bridge');
+      if (!isStaticOrCookieBlock && attempt < maxAttempts - 1) {
+        lastError = new Error(msg);
         await new Promise((r) => window.setTimeout(r, 700 * (attempt + 1)));
         continue;
       }
-      throw new Error(
-        'No se recibió respuesta JSON del servidor. Recarga la página o verifica la conexión.',
-      );
+      throw new Error(msg);
     }
 
     try {
