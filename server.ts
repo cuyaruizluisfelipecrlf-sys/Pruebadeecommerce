@@ -34,7 +34,7 @@ function getShopifyConfig():
   if (!rawDomain || !token) {
     return {
       ok: false,
-      status: 503,
+      status: 500,
       code: 'MISSING_SHOPIFY_CONFIG',
       error:
         'Las credenciales de Shopify (SHOPIFY_STORE_DOMAIN y SHOPIFY_STOREFRONT_PUBLIC_TOKEN) no están configuradas en los Secrets del servidor.',
@@ -474,7 +474,7 @@ async function shopifyGraphQL<TData>(
   if (!response.ok) {
     throw createApiError(
       `Shopify Storefront API respondió con estado HTTP ${response.status}.`,
-      502,
+      424,
       'SHOPIFY_HTTP_ERROR',
     );
   }
@@ -487,13 +487,13 @@ async function shopifyGraphQL<TData>(
   if (Array.isArray(payload.errors) && payload.errors.length > 0) {
     const firstMsg =
       payload.errors[0]?.message || 'Error en la consulta GraphQL de Shopify.';
-    throw createApiError(firstMsg, 502, 'SHOPIFY_GRAPHQL_ERROR');
+    throw createApiError(firstMsg, 424, 'SHOPIFY_GRAPHQL_ERROR');
   }
 
   if (!payload.data) {
     throw createApiError(
       'Shopify Storefront API no devolvió datos.',
-      502,
+      424,
       'SHOPIFY_EMPTY_RESPONSE',
     );
   }
@@ -758,7 +758,7 @@ async function createShopifyCart(lines: ShopifyCartLineInput[] = []): Promise<Sh
   assertNoCartUserErrors(data.cartCreate?.userErrors);
   const mapped = mapCart(data.cartCreate?.cart);
   if (!mapped) {
-    throw createApiError('No se pudo crear el carrito en Shopify.', 502, 'CART_CREATE_FAILED');
+    throw createApiError('No se pudo crear el carrito en Shopify.', 424, 'CART_CREATE_FAILED');
   }
   return mapped;
 }
@@ -791,7 +791,7 @@ async function addShopifyCartLines(
   if (!mapped) {
     throw createApiError(
       'No se pudo actualizar el carrito en Shopify.',
-      502,
+      424,
       'CART_LINES_ADD_FAILED',
     );
   }
@@ -856,6 +856,10 @@ async function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json());
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
 
   app.get('/api/health', (_req, res) => {
     const cfg = getShopifyConfig();
@@ -872,7 +876,7 @@ async function createApp() {
       res.json(catalog);
     } catch (err) {
       const e = err as Error & { status?: number; code?: string };
-      const status = typeof e.status === 'number' ? e.status : 502;
+      const status = typeof e.status === 'number' ? e.status : 500;
       const code = e.code || 'SHOPIFY_FETCH_FAILED';
       console.error(`[Shopify API] ${code}`);
       res.status(status).json({
@@ -898,7 +902,7 @@ async function createApp() {
       });
     } catch (err) {
       const e = err as Error & { status?: number; code?: string };
-      const status = typeof e.status === 'number' ? e.status : 502;
+      const status = typeof e.status === 'number' ? e.status : 500;
       const code = e.code || 'SHOPIFY_FETCH_FAILED';
       console.error(`[Shopify API] ${code}`);
       res.status(status).json({
@@ -917,7 +921,7 @@ async function createApp() {
       });
     } catch (err) {
       const e = err as Error & { status?: number; code?: string };
-      const status = typeof e.status === 'number' ? e.status : 502;
+      const status = typeof e.status === 'number' ? e.status : 500;
       const code = e.code || 'SHOPIFY_FETCH_FAILED';
       console.error(`[Shopify API] ${code}`);
       res.status(status).json({
@@ -941,7 +945,7 @@ async function createApp() {
       res.json({ cart });
     } catch (err) {
       const e = err as Error & { status?: number; code?: string };
-      const status = typeof e.status === 'number' ? e.status : 502;
+      const status = typeof e.status === 'number' ? e.status : 500;
       const code = e.code || 'SHOPIFY_CART_GET_FAILED';
       console.error(`[Shopify Cart] ${code}`);
       res.status(status).json({
@@ -959,7 +963,7 @@ async function createApp() {
       res.status(201).json({ cart });
     } catch (err) {
       const e = err as Error & { status?: number; code?: string };
-      const status = typeof e.status === 'number' ? e.status : 502;
+      const status = typeof e.status === 'number' ? e.status : 500;
       const code = e.code || 'SHOPIFY_CART_CREATE_FAILED';
       console.error(`[Shopify Cart] ${code}`);
       res.status(status).json({
@@ -981,7 +985,7 @@ async function createApp() {
       res.json({ cart });
     } catch (err) {
       const e = err as Error & { status?: number; code?: string };
-      const status = typeof e.status === 'number' ? e.status : 502;
+      const status = typeof e.status === 'number' ? e.status : 500;
       const code = e.code || 'SHOPIFY_CART_ADD_FAILED';
       console.error(`[Shopify Cart] ${code}`);
       res.status(status).json({
@@ -1029,7 +1033,7 @@ async function createApp() {
       res.json({ cart });
     } catch (err) {
       const e = err as Error & { status?: number; code?: string };
-      const status = typeof e.status === 'number' ? e.status : 502;
+      const status = typeof e.status === 'number' ? e.status : 500;
       const code = e.code || 'SHOPIFY_CART_UPDATE_FAILED';
       console.error(`[Shopify Cart] ${code}`);
       res.status(status).json({
@@ -1065,7 +1069,7 @@ async function createApp() {
       res.json({ cart });
     } catch (err) {
       const e = err as Error & { status?: number; code?: string };
-      const status = typeof e.status === 'number' ? e.status : 502;
+      const status = typeof e.status === 'number' ? e.status : 500;
       const code = e.code || 'SHOPIFY_CART_REMOVE_FAILED';
       console.error(`[Shopify Cart] ${code}`);
       res.status(status).json({

@@ -830,6 +830,30 @@ body.dragging #flavors .arc {
   z-index: 25;
 }
 
+.hero-error {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  max-width: min(90vw, 520px);
+  padding: 16px 20px;
+  border-radius: 18px;
+  background: rgba(248, 242, 234, 0.94);
+  backdrop-filter: blur(10px);
+  border: 1.5px solid rgba(29, 26, 34, 0.18);
+  box-shadow: 0 14px 36px rgba(29, 26, 34, 0.18);
+  font-family: 'DM Mono', monospace;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  z-index: 65;
+}
+
 /* ================= SECTION 3: SHOP ================= */
 #shop {
   position: relative;

@@ -57,6 +57,106 @@ function isSafeHttpsUrl(url?: string | null): url is string {
   }
 }
 
+function xhrRequest(
+  url: string,
+  init?: RequestInit,
+): Promise<{ status: number; ok: boolean; contentType: string; text: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open((init?.method || 'GET').toUpperCase(), url, true);
+    if (init?.headers && typeof init.headers === 'object' && !Array.isArray(init.headers)) {
+      for (const [k, v] of Object.entries(init.headers as Record<string, string>)) {
+        xhr.setRequestHeader(k, v);
+      }
+    }
+    xhr.timeout = 12000;
+    xhr.onload = () => {
+      resolve({
+        status: xhr.status,
+        ok: xhr.status >= 200 && xhr.status < 300,
+        contentType: xhr.getResponseHeader('content-type') || '',
+        text: xhr.responseText || '',
+      });
+    };
+    xhr.onerror = () => reject(new Error('Error de red al conectar con el servidor.'));
+    xhr.ontimeout = () => reject(new Error('Tiempo de espera agotado al conectar con el servidor.'));
+    xhr.send(typeof init?.body === 'string' ? init.body : null);
+  });
+}
+
+async function apiRequestJson<T>(
+  url: string,
+  init?: RequestInit,
+  maxAttempts = 3,
+): Promise<{ status: number; ok: boolean; data: T }> {
+  let lastError: Error | null = null;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    let status = 0;
+    let ok = false;
+    let contentType = '';
+    let text = '';
+
+    try {
+      const res = await fetch(url, { ...init, cache: 'no-store' });
+      status = res.status;
+      ok = res.ok;
+      contentType = res.headers.get('content-type') || '';
+      text = await res.text();
+    } catch {
+      try {
+        const fallback = await xhrRequest(url, init);
+        status = fallback.status;
+        ok = fallback.ok;
+        contentType = fallback.contentType;
+        text = fallback.text;
+      } catch (xhrErr) {
+        lastError =
+          xhrErr instanceof Error
+            ? xhrErr
+            : new Error('No se pudo conectar con el servidor.');
+        if (attempt < maxAttempts - 1) {
+          await new Promise((r) => window.setTimeout(r, 600 * (attempt + 1)));
+          continue;
+        }
+        throw lastError;
+      }
+    }
+
+    const trimmed = text.trimStart();
+    const isHtml =
+      contentType.includes('text/html') ||
+      trimmed.startsWith('<!doctype') ||
+      trimmed.startsWith('<html') ||
+      trimmed.startsWith('<');
+
+    if (isHtml) {
+      lastError = new Error('El servidor está iniciando, reintentando conexión...');
+      if (attempt < maxAttempts - 1) {
+        await new Promise((r) => window.setTimeout(r, 700 * (attempt + 1)));
+        continue;
+      }
+      throw new Error(
+        'No se recibió respuesta JSON del servidor. Recarga la página o verifica la conexión.',
+      );
+    }
+
+    try {
+      const parsed = (trimmed ? JSON.parse(text) : {}) as T;
+      return { status, ok, data: parsed };
+    } catch {
+      lastError = new Error('Respuesta inválida del servidor.');
+      if (attempt < maxAttempts - 1) {
+        await new Promise((r) => window.setTimeout(r, 500));
+        continue;
+      }
+      throw lastError;
+    }
+  }
+
+  throw lastError ?? new Error('No se pudo conectar con Shopify.');
+}
+
 interface StormPiece {
   angle: number;
   phase: number;
@@ -775,16 +875,19 @@ export default function App() {
       setAddingKey(key);
       setCartError(null);
       try {
-        const res = await fetch('/api/shopify/cart/lines', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            cartId: cart?.id,
-            lines,
-          }),
-        });
-        const data = (await res.json()) as Partial<ShopifyCartResponse> & { error?: string };
-        if (!res.ok || !data.cart) {
+        const { ok, data } = await apiRequestJson<Partial<ShopifyCartResponse> & { error?: string }>(
+          '/api/shopify/cart/lines',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              cartId: cart?.id,
+              lines,
+            }),
+          },
+          1,
+        );
+        if (!ok || !data.cart) {
           throw new Error(data?.error || 'No se pudo agregar el producto al carrito.');
         }
         persistCart(data.cart);
@@ -810,17 +913,22 @@ export default function App() {
       setCartMutating(true);
       setCartError(null);
       try {
-        const res = await fetch('/api/shopify/cart/lines', {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            cartId: cart.id,
-            lineIds: [lineId],
-          }),
-        });
-        const data = (await res.json()) as Partial<ShopifyCartResponse> & { error?: string };
-        if (!res.ok || !data.cart) {
-          if (res.status === 404) {
+        const { status, ok, data } = await apiRequestJson<
+          Partial<ShopifyCartResponse> & { error?: string }
+        >(
+          '/api/shopify/cart/lines',
+          {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              cartId: cart.id,
+              lineIds: [lineId],
+            }),
+          },
+          1,
+        );
+        if (!ok || !data.cart) {
+          if (status === 404) {
             persistCart(null);
           }
           throw new Error(data?.error || 'No se pudo eliminar el producto del carrito.');
@@ -848,17 +956,22 @@ export default function App() {
       setCartMutating(true);
       setCartError(null);
       try {
-        const res = await fetch('/api/shopify/cart/lines', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            cartId: cart.id,
-            lines: [{ id: lineId, quantity: clamped }],
-          }),
-        });
-        const data = (await res.json()) as Partial<ShopifyCartResponse> & { error?: string };
-        if (!res.ok || !data.cart) {
-          if (res.status === 404) {
+        const { status, ok, data } = await apiRequestJson<
+          Partial<ShopifyCartResponse> & { error?: string }
+        >(
+          '/api/shopify/cart/lines',
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              cartId: cart.id,
+              lines: [{ id: lineId, quantity: clamped }],
+            }),
+          },
+          1,
+        );
+        if (!ok || !data.cart) {
+          if (status === 404) {
             persistCart(null);
           }
           throw new Error(data?.error || 'No se pudo actualizar la cantidad.');
@@ -976,13 +1089,12 @@ export default function App() {
     setShopifyLoading(true);
     setShopifyError(null);
     try {
-      const res = await fetch('/api/shopify/catalog');
-      const data = (await res.json()) as Partial<ShopifyCatalogResponse> & {
-        error?: string;
-      };
-      if (!res.ok) {
+      const { status, ok, data } = await apiRequestJson<
+        Partial<ShopifyCatalogResponse> & { error?: string }
+      >('/api/shopify/catalog', undefined, 3);
+      if (!ok) {
         throw new Error(
-          data?.error || `Error ${res.status} al consultar Shopify.`,
+          data?.error || `Error ${status} al consultar Shopify.`,
         );
       }
       const shop = data.shop ?? null;
@@ -1031,11 +1143,14 @@ export default function App() {
 
     let cancelled = false;
     setCartLoading(true);
-    fetch(`/api/shopify/cart?id=${encodeURIComponent(savedId)}`)
-      .then(async (res) => {
-        const data = (await res.json()) as Partial<ShopifyCartResponse> & { error?: string };
-        if (!res.ok) {
-          throw new Error(data?.error || 'No se pudo recuperar el carrito.');
+    apiRequestJson<Partial<ShopifyCartResponse> & { error?: string }>(
+      `/api/shopify/cart?id=${encodeURIComponent(savedId)}`,
+      undefined,
+      3,
+    )
+      .then(({ status, ok, data }) => {
+        if (!ok) {
+          throw new Error(data?.error || `Error ${status} al recuperar el carrito.`);
         }
         if (!cancelled) {
           persistCart(data.cart ?? null);
@@ -2109,6 +2224,19 @@ export default function App() {
         {shopifyLoading && (
           <div className="hero-loading" role="status">
             Cargando {storeName} desde Shopify...
+          </div>
+        )}
+
+        {!shopifyLoading && shopifyError && storeItems.length === 0 && (
+          <div className="hero-error" role="alert">
+            <span>{shopifyError}</span>
+            <button
+              type="button"
+              className="shop-retry"
+              onClick={() => void fetchShopifyCatalog()}
+            >
+              Reintentar
+            </button>
           </div>
         )}
 
