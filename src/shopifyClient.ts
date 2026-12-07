@@ -31,7 +31,16 @@ import type {
 const SHOPIFY_API_VERSION = '2026-10';
 
 // Vite inyecta estas variables en build. Sin el paso 3 del encabezado quedan vacías.
-const STORE_DOMAIN = (import.meta.env.VITE_SHOPIFY_STORE_DOMAIN as string | undefined)?.trim() ?? '';
+// El dominio puede venir guardado con esquema (https://tienda.myshopify.com) o
+// con barra final; se normaliza a solo el hostname, porque fetch construye
+// `https://${STORE_DOMAIN}/api/...` y un esquema duplicado (`https://https://...`)
+// es una URL inválida que falla en el navegador con "Failed to fetch" sin
+// código HTTP. Eso fue exactamente lo que pasó en el primer despliegue.
+const STORE_DOMAIN = ((import.meta.env.VITE_SHOPIFY_STORE_DOMAIN as string | undefined) ?? '')
+  .trim()
+  .replace(/^https?:\/\//i, '')
+  .replace(/\/.*$/, '')
+  .trim();
 const STOREFRONT_TOKEN = (import.meta.env.VITE_SHOPIFY_STOREFRONT_PUBLIC_TOKEN as string | undefined)?.trim() ?? '';
 
 const CATALOG_QUERY = `#graphql
