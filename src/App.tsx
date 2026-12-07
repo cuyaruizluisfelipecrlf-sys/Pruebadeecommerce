@@ -34,6 +34,7 @@ import {
   mulberry32,
   shortenProductTitle,
 } from './woofleData';
+import { fetchShopifyCatalogDirect } from './shopifyClient';
 
 const CART_STORAGE_KEY = 'pandapop_shopify_cart_id';
 
@@ -1123,19 +1124,15 @@ export default function App() {
     updateNavHighlight(activeNav);
   }, [activeNav, heroEntered, storeName, updateNavHighlight]);
 
-  // Fetch real catalog + store metadata from Express -> Shopify Storefront API
+  // Fetch real catalog + store metadata direct from Shopify Storefront API.
+  // On GitHub Pages there is no Express backend, so /api/shopify/catalog
+  // does not exist; fetchShopifyCatalogDirect() calls Shopify from the
+  // browser instead and returns the same ShopifyCatalogResponse shape.
   const fetchShopifyCatalog = useCallback(async () => {
     setShopifyLoading(true);
     setShopifyError(null);
     try {
-      const { status, ok, data } = await apiRequestJson<
-        Partial<ShopifyCatalogResponse> & { error?: string }
-      >('/api/shopify/catalog', undefined, 3);
-      if (!ok) {
-        throw new Error(
-          data?.error || `Error ${status} al consultar Shopify.`,
-        );
-      }
+      const data = await fetchShopifyCatalogDirect();
       const shop = data.shop ?? null;
       const products = Array.isArray(data.products) ? data.products : [];
       const collections = Array.isArray(data.collections) ? data.collections : [];
