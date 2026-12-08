@@ -84,31 +84,61 @@ const MARQUEE_GIFS = [
   'https://motionsites.ai/assets/hero-celestia-preview-0yO3jXO8.gif',
 ];
 
-const SERVICES_LIST = [
+const CLIENT_REVIEWS = [
   {
     num: '01',
-    name: '3D Modeling',
-    desc: 'Creation of detailed objects, characters, or environments tailored to specific client needs, ideal for games, products, and visualizations.',
+    product: 'Nylon LED Dog Leash',
+    client: 'Sofía Mendoza',
+    role: 'Dueña de Schnauzer · Cliente verificada',
+    rating: '5.0 / 5',
+    image:
+      'https://cdn.shopify.com/s/files/1/0888/7314/0592/files/S4f5b620ca85347838a2b71daabf907d1H.webp?v=1796264852',
+    quote:
+      'Los paseos nocturnos con mi Schnauzer ahora son mucho más seguros: la correa LED se ve desde lejos y caminamos tranquilos.',
   },
   {
     num: '02',
-    name: 'Rendering',
-    desc: 'High-quality, photorealistic renders that showcase designs with custom lighting, textures, and materials to bring concepts to life.',
+    product: 'Led night light',
+    client: 'Mateo Paredes',
+    role: 'Arquitecto · Cliente verificado',
+    rating: '5.0 / 5',
+    image:
+      'https://cdn.shopify.com/s/files/1/0888/7314/0592/files/S4221662b27a94c22aebd3458b0ac9e85v.webp?v=1796076819',
+    quote:
+      'La luz cálida es perfecta para la noche: ilumina lo justo sin encandilar y queda muy bien en el escritorio.',
   },
   {
     num: '03',
-    name: 'Motion Design',
-    desc: 'Dynamic animations and motion graphics that add energy and storytelling to brands, products, and digital experiences.',
+    product: 'ATTACK SHARK R5',
+    client: 'Camila Rojas',
+    role: 'Jugadora competitiva · Cliente verificada',
+    rating: '5.0 / 5',
+    image:
+      'https://cdn.shopify.com/s/files/1/0888/7314/0592/files/S5c37ed9444a74a7aab1905e6140f2f8ab.webp?v=1796140001',
+    quote:
+      'La respuesta del mouse es instantánea, se nota en cada partida. Ligero, preciso y sin retraso.',
   },
   {
     num: '04',
-    name: 'Branding',
-    desc: 'Crafting cohesive visual identities -- from logos to full brand systems -- that communicate a clear and memorable presence.',
+    product: 'CHUWI Laptop',
+    client: 'Diego Navarro',
+    role: 'Diseñador freelance · Cliente verificado',
+    rating: '5.0 / 5',
+    image:
+      'https://cdn.shopify.com/s/files/1/0888/7314/0592/files/Sdb676405709948d289d100876cc224d0r.webp?v=1796140002',
+    quote:
+      'Trabajo entre cafés y necesito un equipo liviano que rinda: esta laptop me acompaña a todos lados sin pesar.',
   },
   {
     num: '05',
-    name: 'Web Design',
-    desc: 'Designing clean, modern, and conversion-focused websites with attention to layout, typography, and user experience.',
+    product: 'RGB Backlit Mouse',
+    client: 'Valentina Cruz',
+    role: 'Creadora de contenido · Cliente verificada',
+    rating: '5.0 / 5',
+    image:
+      'https://cdn.shopify.com/s/files/1/0888/7314/0592/files/Sbb8eb7596d334daba01ca848e136e20fM.webp?v=1796140001',
+    quote:
+      'La iluminación RGB le dio vida a mi escritorio: se ve increíble en mis videos y es muy cómoda para trabajar.',
   },
 ] as const;
 
@@ -1534,14 +1564,14 @@ export default function App() {
               About
             </a>
             <a
-              href="#services"
+              href="#reviews"
               onClick={(e) => {
                 e.preventDefault();
-                scrollToId('services');
+                scrollToId('reviews');
               }}
               className="hover:text-[#2563EB] transition-colors duration-200"
             >
-              Price
+              Reviews
             </a>
             <a
               href="#projects"
@@ -1772,51 +1802,6 @@ export default function App() {
 
             <AnimatedText paragraphs={ABOUT_PARAGRAPHS} />
           </div>
-        </div>
-      </section>
-
-      {/* 4. SERVICES SECTION */}
-      <section
-        id="services"
-        className="bg-[#202B3C] rounded-t-[40px] sm:rounded-t-[50px] md:rounded-t-[60px] px-5 sm:px-8 md:px-10 py-20 sm:py-24 md:py-32"
-      >
-        <FadeIn delay={0} y={40}>
-          <h2
-            className="text-[#FFFFFF] font-black uppercase text-center leading-none tracking-tight mb-16 sm:mb-20 md:mb-28"
-            style={{ fontSize: 'clamp(3rem, 12vw, 160px)' }}
-          >
-            Services
-          </h2>
-        </FadeIn>
-
-        <div className="max-w-5xl mx-auto">
-          {SERVICES_LIST.map((srv, idx) => (
-            <FadeIn key={srv.num} delay={idx * 0.1} y={30}>
-              <div className="py-8 sm:py-10 md:py-12 border-t border-[#DCE5F0]/20 last:border-b flex flex-col md:flex-row md:items-center gap-4 md:gap-12">
-                <span
-                  className="font-black text-[#FFFFFF] leading-none shrink-0"
-                  style={{ fontSize: 'clamp(3rem, 10vw, 140px)' }}
-                >
-                  {srv.num}
-                </span>
-
-                <div className="flex flex-col gap-2">
-                  <h3
-                    className="text-[#FFFFFF] font-medium uppercase leading-tight"
-                    style={{ fontSize: 'clamp(1rem, 2.2vw, 2.1rem)' }}
-                  >
-                    {srv.name}
-                  </h3>
-                  <p
-                    className="text-[#DCE5F0]/75 font-light leading-relaxed max-w-2xl"
-                    style={{ fontSize: 'clamp(0.85rem, 1.6vw, 1.25rem)' }}
-                  >
-                    {srv.desc}
-                  </p>
-                </div>
-              </div>
-            </FadeIn>
-          ))}
         </div>
       </section>
 
@@ -2076,6 +2061,61 @@ export default function App() {
               })}
             </div>
           )}
+        </div>
+      </section>
+
+      {/* 6. REVIEWS SECTION */}
+      <section
+        id="reviews"
+        className="bg-[#202B3C] rounded-t-[40px] sm:rounded-t-[50px] md:rounded-t-[60px] px-5 sm:px-8 md:px-10 py-20 sm:py-24 md:py-32"
+      >
+        <FadeIn delay={0} y={40}>
+          <h2
+            className="text-[#FFFFFF] font-black uppercase text-center leading-none tracking-tight mb-16 sm:mb-20 md:mb-28"
+            style={{ fontSize: 'clamp(3rem, 12vw, 160px)' }}
+          >
+            Reviews
+          </h2>
+        </FadeIn>
+
+        <div className="max-w-5xl mx-auto">
+          {CLIENT_REVIEWS.map((rev, idx) => (
+            <FadeIn key={rev.num} delay={idx * 0.1} y={30}>
+              <div className="py-8 sm:py-10 md:py-12 border-t border-[#DCE5F0]/20 last:border-b flex flex-col md:flex-row md:items-center gap-6 md:gap-12">
+                <span
+                  className="font-black text-[#FFFFFF] leading-none shrink-0"
+                  style={{ fontSize: 'clamp(3rem, 10vw, 140px)' }}
+                >
+                  {rev.num}
+                </span>
+
+                <div className="flex flex-col gap-2 flex-1">
+                  <span className="text-[#7FB3FF] text-xs sm:text-sm font-medium uppercase tracking-widest">
+                    {rev.product} · ★★★★★ {rev.rating}
+                  </span>
+                  <p
+                    className="text-[#FFFFFF] font-light leading-relaxed"
+                    style={{ fontSize: 'clamp(1rem, 2vw, 1.5rem)' }}
+                  >
+                    &ldquo;{rev.quote}&rdquo;
+                  </p>
+                  <span className="text-[#DCE5F0]/75 font-medium uppercase tracking-wide text-xs sm:text-sm">
+                    {rev.client} — {rev.role}
+                  </span>
+                </div>
+
+                <div className="w-full md:w-48 lg:w-56 shrink-0 aspect-[4/3] rounded-[24px] overflow-hidden bg-[#FFFFFF] border border-[#DCE5F0]/20 flex items-center justify-center p-3">
+                  <img
+                    src={rev.image}
+                    alt={rev.product}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+              </div>
+            </FadeIn>
+          ))}
         </div>
       </section>
 
