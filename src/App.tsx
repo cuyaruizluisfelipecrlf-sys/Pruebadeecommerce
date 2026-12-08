@@ -222,6 +222,16 @@ function isSafeHttpsUrl(url?: string | null): url is string {
   }
 }
 
+// Stock: un producto solo se muestra si tiene al menos una variante
+// disponible para la venta en Shopify (availableForSale). Si un producto
+// queda sin stock en todas sus variantes, no aparece en la tienda y su
+// botón Add to Cart nunca se puede pulsar.
+function isProductInStock(product: ShopifyProduct): boolean {
+  if (!product.availableForSale) return false;
+  if (product.variants.length === 0) return false;
+  return product.variants.some((v) => v.availableForSale);
+}
+
 function xhrRequest(
   url: string,
   init?: RequestInit,
@@ -838,6 +848,7 @@ function FloatingLiquidGlassProducts({
   const floatingItems = useMemo(
     () =>
       products
+        .filter((p) => isProductInStock(p))
         .filter((p) => {
           const url = p.images[0]?.url ?? p.variants[0]?.image?.url;
           return isSafeHttpUrl(url);
@@ -1386,12 +1397,15 @@ export default function App() {
       const products = Array.isArray(data.products) ? data.products : [];
       const collections = Array.isArray(data.collections) ? data.collections : [];
 
+      // Solo quedan los productos con stock: los sin stock no se
+      // muestran en la tienda (ni en el hero ni en Shop Collection).
+      const inStockProducts = products.filter(isProductInStock);
       setShopifyShop(shop);
-      setShopifyProducts(products);
+      setShopifyProducts(inStockProducts);
       setShopifyCollections(collections);
       setSelectedVariants((prev) => {
         const next: Record<string, string> = { ...prev };
-        for (const p of products) {
+        for (const p of inStockProducts) {
           if (!next[p.id] && p.variants.length > 0) {
             const firstAvailable = p.variants.find((v) => v.availableForSale);
             next[p.id] = (firstAvailable ?? p.variants[0]).id;
@@ -1539,8 +1553,11 @@ export default function App() {
   };
 
   const visibleProducts = useMemo(() => {
-    if (selectedCollection === 'all') return shopifyProducts;
-    return shopifyProducts.filter((p) => p.collectionHandles.includes(selectedCollection));
+    // Defensa extra: aunque el stock cambie después de cargar, un
+    // producto sin stock nunca se muestra en la lista.
+    const inStock = shopifyProducts.filter(isProductInStock);
+    if (selectedCollection === 'all') return inStock;
+    return inStock.filter((p) => p.collectionHandles.includes(selectedCollection));
   }, [selectedCollection, shopifyProducts]);
 
   return (
@@ -1877,7 +1894,7 @@ export default function App() {
                     : 'bg-[#FFFFFF]/70 border-[#202B3C]/30 text-[#202B3C] hover:border-[#2563EB] hover:text-[#2563EB]'
                 }`}
               >
-                All ({shopifyProducts.length})
+                All ({shopifyProducts.filter(isProductInStock).length})
               </button>
               {shopifyCollections.map((col) => (
                 <button
@@ -1926,7 +1943,10 @@ export default function App() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-10">
               {visibleProducts.map((product, idx) => {
                 const activeVariant =
-                  product.variants.find((v) => v.id === selectedVariants[product.id]) ??
+                  product.variants.find(
+                    (v) => v.id === selectedVariants[product.id] && v.availableForSale,
+                  ) ??
+                  product.variants.find((v) => v.availableForSale) ??
                   product.variants[0] ??
                   null;
                 const displayImage =
@@ -2009,11 +2029,20 @@ export default function App() {
                           >
                             {product.variants.slice(0, 8).map((variant) => {
                               const selected = activeVariant?.id === variant.id;
+                              const variantAvailable = variant.availableForSale;
                               return (
                                 <button
                                   key={variant.id}
                                   type="button"
+                                  disabled={!variantAvailable}
+                                  aria-disabled={!variantAvailable}
+                                  title={
+                                    variantAvailable
+                                      ? variant.title
+                                      : `${variant.title} — Out of stock`
+                                  }
                                   onClick={() => {
+                                    if (!variantAvailable) return;
                                     setSelectedVariants((prev) => ({
                                       ...prev,
                                       [product.id]: variant.id,
@@ -2023,10 +2052,12 @@ export default function App() {
                                       [product.id]: false,
                                     }));
                                   }}
-                                  className={`rounded-full px-3 py-1 text-xs font-medium border transition-colors cursor-pointer ${
-                                    selected
-                                      ? 'bg-[#2563EB] border-[#2563EB] text-[#FFFFFF]'
-                                      : 'bg-[#DCE5F0]/40 border-[#202B3C]/30 text-[#202B3C] hover:border-[#2563EB] hover:text-[#2563EB]'
+                                  className={`rounded-full px-3 py-1 text-xs font-medium border transition-colors ${
+                                    !variantAvailable
+                                      ? 'bg-[#DCE5F0]/40 border-[#202B3C]/20 text-[#202B3C]/40 line-through cursor-not-allowed'
+                                      : selected
+                                        ? 'bg-[#2563EB] border-[#2563EB] text-[#FFFFFF] cursor-pointer'
+                                        : 'bg-[#DCE5F0]/40 border-[#202B3C]/30 text-[#202B3C] hover:border-[#2563EB] hover:text-[#2563EB] cursor-pointer'
                                   }`}
                                 >
                                   {variant.title}
@@ -2051,7 +2082,7 @@ export default function App() {
                             }
                             disabled={!isAvailable || !activeVariant || cartMutating}
                             onClick={() => void handleAddProductToCart(product, activeVariant)}
-                            className="!px-6 !py-2.5 !text-xs"
+                            className="!px-6 !py-2.5 !text-xs disabled:opacity-50 disabled:cursor-not-allowed"
                           />
                         </div>
                       </div>
