@@ -1,47 +1,157 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  createWoofle3DEngine,
-  type PackScreenState,
-  type Store3DItem,
-  type Woofle3DEngine,
-} from './pack3d';
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useScroll,
+  useSpring,
+  useTransform,
+  type MotionValue,
+} from 'motion/react';
+import {
+  ArrowUpRight,
+  Mail,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
 import type {
   ShopifyCart,
   ShopifyCartLineInput,
+  ShopifyCartResponse,
   ShopifyCatalogResponse,
   ShopifyCollection,
   ShopifyProduct,
   ShopifyShopInfo,
   ShopifyVariant,
 } from './types/shopify';
-import {
-  ARC_SLOTS,
-  HERO_BITS_SPEC,
-  HS,
-  INSIDE_STATIC_STEPS,
-  clamp,
-  easeInOutQuad,
-  easeInOutSine,
-  entranceCurve,
-  extractProductSpecs,
-  formatMoney,
-  getRecipeColor,
-  glideCurve,
-  hexWithAlpha,
-  lerp,
-  modN,
-  mulberry32,
-  shortenProductTitle,
-} from './woofleData';
-import {
-  addShopifyCartLinesDirect,
-  fetchShopifyCartDirect,
-  fetchShopifyCatalogDirect,
-  removeShopifyCartLinesDirect,
-  updateShopifyCartLinesDirect,
-} from './shopifyClient';
 
 const CART_STORAGE_KEY = 'pandapop_shopify_cart_id';
+
+const HERO_PORTRAIT_URL =
+  '/src/assets/images/schnauzer_puppy_eyebase_1796695212181.png';
+
+const ABOUT_CORNER_PROPS = {
+  bone: '/src/assets/images/about_prop_bone.png',
+  paw: '/src/assets/images/about_prop_paw.png',
+  collar: '/src/assets/images/about_prop_collar.png',
+  doghouse: '/src/assets/images/about_prop_doghouse.png',
+} as const;
+
+const MARQUEE_GIFS = [
+  'https://motionsites.ai/assets/hero-space-voyage-preview-eECLH3Yc.gif',
+  'https://motionsites.ai/assets/hero-codenest-preview-Cgppc2qV.gif',
+  'https://motionsites.ai/assets/hero-vex-ventures-preview-BczMFIiw.gif',
+  'https://motionsites.ai/assets/hero-stellar-ai-v2-preview-DjvxjG3C.gif',
+  'https://motionsites.ai/assets/hero-asme-preview-B_nGDnTP.gif',
+  'https://motionsites.ai/assets/hero-transform-data-preview-Cx5OU29N.gif',
+  'https://motionsites.ai/assets/hero-vitara-preview-Cjz2QYyU.gif',
+  'https://motionsites.ai/assets/hero-terra-preview-BFjrCr7T.gif',
+  'https://motionsites.ai/assets/hero-skyelite-preview-DHaZIgUv.gif',
+  'https://motionsites.ai/assets/hero-aethera-preview-DknSlcTa.gif',
+  'https://motionsites.ai/assets/hero-designpro-preview-D8c5_een.gif',
+  'https://motionsites.ai/assets/hero-stellar-ai-preview-D3HL6bw1.gif',
+  'https://motionsites.ai/assets/hero-xportfolio-preview-D4A8maiC.gif',
+  'https://motionsites.ai/assets/hero-orbit-web3-preview-BXt4OttD.gif',
+  'https://motionsites.ai/assets/hero-nexora-preview-cx5HmUgo.gif',
+  'https://motionsites.ai/assets/hero-evr-ventures-preview-DZxeVFEX.gif',
+  'https://motionsites.ai/assets/hero-planet-orbit-preview-DWAP8Z1P.gif',
+  'https://motionsites.ai/assets/hero-new-era-preview-CocuDUm9.gif',
+  'https://motionsites.ai/assets/hero-wealth-preview-B70idl_u.gif',
+  'https://motionsites.ai/assets/hero-luminex-preview-CxOP7ce6.gif',
+  'https://motionsites.ai/assets/hero-celestia-preview-0yO3jXO8.gif',
+];
+
+const SERVICES_LIST = [
+  {
+    num: '01',
+    name: '3D Modeling',
+    desc: 'Creation of detailed objects, characters, or environments tailored to specific client needs, ideal for games, products, and visualizations.',
+  },
+  {
+    num: '02',
+    name: 'Rendering',
+    desc: 'High-quality, photorealistic renders that showcase designs with custom lighting, textures, and materials to bring concepts to life.',
+  },
+  {
+    num: '03',
+    name: 'Motion Design',
+    desc: 'Dynamic animations and motion graphics that add energy and storytelling to brands, products, and digital experiences.',
+  },
+  {
+    num: '04',
+    name: 'Branding',
+    desc: 'Crafting cohesive visual identities -- from logos to full brand systems -- that communicate a clear and memorable presence.',
+  },
+  {
+    num: '05',
+    name: 'Web Design',
+    desc: 'Designing clean, modern, and conversion-focused websites with attention to layout, typography, and user experience.',
+  },
+] as const;
+
+interface VesperProject {
+  num: string;
+  title: string;
+  category: string;
+  images: [string, string, string];
+}
+
+const VESPER_PROJECTS: VesperProject[] = [
+  {
+    num: '01',
+    title: 'Nextlevel Studio',
+    category: 'Client',
+    images: [
+      'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260412_055344_5eff02e0-87a5-41ce-b64f-eb08da8f33db.png&w=1280&q=85',
+      'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260412_055431_11d841fd-8b41-46a5-82e4-b04f2407a7d8.png&w=1280&q=85',
+      'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260412_055451_e317bf2d-28d4-48cc-86b0-6f72f25b6327.png&w=1280&q=85',
+    ],
+  },
+  {
+    num: '02',
+    title: 'Aura Brand Identity',
+    category: 'Personal',
+    images: [
+      'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260412_055654_911201c5-36d9-4bc6-bac7-331adfce159f.png&w=1280&q=85',
+      'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260412_055723_5ceda0b8-d9c2-4665-b2e3-83ba19ba76d1.png&w=1280&q=85',
+      'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260412_055753_adc5dcbd-a8e6-49c0-b43a-9b030d835cea.png&w=1280&q=85',
+    ],
+  },
+  {
+    num: '03',
+    title: 'Solaris Digital',
+    category: 'Client',
+    images: [
+      'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260412_055759_963cfb0b-4bd1-4b0f-9d0a-09bd6cf95b2f.png&w=1280&q=85',
+      'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260412_060108_438f781a-9846-4dcc-89ab-c4e6cb830f5b.png&w=1280&q=85',
+      'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20260412_055818_9d062121-ad7e-46b9-999a-1a6a692ef1ee.png&w=1280&q=85',
+    ],
+  },
+];
+
+const ABOUT_PARAGRAPHS = [
+  'At Gidy Store, we believe pets deserve the very best. Our mission is to make everyday life better for pets and their owners by offering carefully selected products that combine quality, functionality, and comfort.',
+  'We are committed to providing a reliable shopping experience, exceptional customer care, and products that make a meaningful difference in the lives of the pets we love.',
+  'Because your pet deserves more than just products — they deserve the best care, every day.',
+] as const;
+
+function formatMoney(amount: string, currencyCode: string): string {
+  const num = Number(amount);
+  if (Number.isNaN(num)) return `${currencyCode} ${amount}`;
+  try {
+    return new Intl.NumberFormat('es-PE', {
+      style: 'currency',
+      currency: currencyCode || 'PEN',
+      minimumFractionDigits: 2,
+    }).format(num);
+  } catch {
+    return `${currencyCode} ${num.toFixed(2)}`;
+  }
+}
 
 function isSafeHttpUrl(url?: string | null): url is string {
   if (!url) return false;
@@ -63,205 +173,1063 @@ function isSafeHttpsUrl(url?: string | null): url is string {
   }
 }
 
-interface StormPiece {
-  angle: number;
-  phase: number;
-  spin: number;
-  sizeFactor: number;
+function xhrRequest(
+  url: string,
+  init?: RequestInit,
+): Promise<{ status: number; ok: boolean; contentType: string; responseUrl: string; text: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open((init?.method || 'GET').toUpperCase(), url, true);
+    xhr.withCredentials = true;
+    if (init?.headers && typeof init.headers === 'object' && !Array.isArray(init.headers)) {
+      for (const [k, v] of Object.entries(init.headers as Record<string, string>)) {
+        xhr.setRequestHeader(k, v);
+      }
+    }
+    xhr.timeout = 12000;
+    xhr.onload = () => {
+      resolve({
+        status: xhr.status,
+        ok: xhr.status >= 200 && xhr.status < 300,
+        contentType: xhr.getResponseHeader('content-type') || '',
+        responseUrl: xhr.responseURL || url,
+        text: xhr.responseText || '',
+      });
+    };
+    xhr.onerror = () => reject(new Error('Error de red al conectar con el servidor.'));
+    xhr.ontimeout = () => reject(new Error('Tiempo de espera agotado al conectar con el servidor.'));
+    xhr.send(typeof init?.body === 'string' ? init.body : null);
+  });
 }
 
-function buildStormPieces(): StormPiece[] {
-  const rand = mulberry32(42197);
-  const pieces: StormPiece[] = [];
-  for (let i = 0; i < 20; i++) {
-    const dir = rand() > 0.5 ? 1 : -1;
-    pieces.push({
-      angle: rand() * Math.PI * 2,
-      phase: i / 20 + rand() * 0.03,
-      spin: dir * (280 + rand() * 80),
-      sizeFactor: 0.72 + rand() * 0.65,
-    });
-  }
-  return pieces;
-}
+function describeHtmlApiResponse(status: number, responseUrl: string, html: string): string {
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+  const isGithubPages = host.endsWith('github.io');
+  const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
+  const pageTitle = titleMatch ? titleMatch[1].trim() : '';
 
-function computeHeroParams(vw: number, heroH: number) {
-  const isPhone = vw < 820;
-  const u = isPhone ? Math.min(vw / 560, heroH / 980) : Math.min(vw / 1440, heroH / 900);
-  const cx = vw / 2;
-  const cy = isPhone ? heroH * 0.4 : heroH / 2 - 78 * u;
-  const xSpread = isPhone ? 1.02 : 1;
-  return { isPhone, u, cx, cy, xSpread };
-}
-
-function evalArcSlot(
-  k: number,
-  cx: number,
-  cy: number,
-  u: number,
-  xSpread: number,
-  now: number,
-  slotJ: number,
-  reducedMotion: boolean,
-): PackScreenState {
-  const ak = Math.min(Math.abs(k), 4);
-  const s = k < 0 ? -1 : k > 0 ? 1 : 0;
-  const i0 = Math.floor(ak);
-  const i1 = Math.min(4, i0 + 1);
-  const f = ak - i0;
-
-  const a = ARC_SLOTS[i0];
-  const b = ARC_SLOTS[i1];
-
-  const dx = lerp(a.dx, b.dx, f) * s * xSpread;
-  const dy = lerp(a.dy, b.dy, f);
-  const slotH = lerp(a.h, b.h, f);
-  let rz = lerp(a.rz, b.rz, f) * s;
-  const ry = lerp(a.ry, b.ry, f) * s;
-  const z = -ak * 34 * u;
-  const op = ak <= 3.3 ? 1 : clamp(1 - (ak - 3.3) / 0.6, 0, 1);
-
-  let y = cy + dy * u;
-  if (!reducedMotion) {
-    const bob = Math.sin((now / 4600) * Math.PI * 2 + 1.37 * slotJ);
-    y -= (0.5 * bob + 0.5) * 9 * u;
-    rz += 0.4 * bob;
+  if (
+    responseUrl.includes('__cookie_check') ||
+    responseUrl.includes('applet-auth-bridge') ||
+    /cookie check/i.test(pageTitle)
+  ) {
+    return 'El navegador bloqueó las cookies de sesión en esta vista previa (frecuente en modo Incógnito). Permite las cookies del sitio o abre la URL directa de la app en una pestaña nueva.';
   }
 
-  return {
-    x: cx + dx * u,
-    y,
-    h: slotH * u * HS,
-    rz,
-    ry,
-    rx: 0,
-    z,
-    op,
-    sx: 1,
-    sy: 1,
-    shadow: 1,
-  };
-}
-
-function lerpPackState(a: PackScreenState, b: PackScreenState, t: number): PackScreenState {
-  return {
-    x: lerp(a.x, b.x, t),
-    y: lerp(a.y, b.y, t),
-    h: lerp(a.h, b.h, t),
-    rz: lerp(a.rz, b.rz, t),
-    ry: lerp(a.ry, b.ry, t),
-    rx: lerp(a.rx, b.rx, t),
-    z: lerp(a.z, b.z, t),
-    op: lerp(a.op, b.op, t),
-    sx: lerp(a.sx, b.sx, t),
-    sy: lerp(a.sy, b.sy, t),
-    shadow: lerp(a.shadow, b.shadow, t),
-  };
-}
-
-function measureTitleFontSize(name: string, vw: number, vh: number): number {
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return 64;
-  ctx.font = '400 100px "Archivo Black", sans-serif';
-  const upper = name.toUpperCase();
-
-  if (vw >= 820) {
-    const u = Math.min(vw / 1440, vh / 900);
-    const w = ctx.measureText(upper).width;
-    return Math.min(96 * u, (760 * u * 100) / Math.max(1, w));
+  if (isGithubPages || status === 404) {
+    return 'Esta página está servida sin backend Express activo (por ejemplo, GitHub Pages estático), por lo que no existe la ruta /api/shopify/catalog. Ábrela desde el servidor Express en Google AI Studio o Cloud Run.';
   }
-  if (vh <= 500) {
-    return 36;
+
+  if (/warming up|warmup/i.test(html) || /warming up/i.test(pageTitle)) {
+    return 'El servidor aún está iniciando. Espera unos segundos y presiona Reintentar.';
   }
-  const baseClamp = clamp(vw * 0.125, 36, 60);
-  const words = upper.split(' ');
-  const maxWordW = Math.max(...words.map((wd) => ctx.measureText(wd).width));
-  return Math.min(baseClamp, ((vw - 36) * 100) / Math.max(1, maxWordW));
+
+  return `El servidor devolvió HTML (HTTP ${status}${pageTitle ? `: ${pageTitle}` : ''}) en lugar de JSON. Recarga la página o verifica que el backend Express esté ejecutándose.`;
 }
 
-function escapeHtmlChar(ch: string): string {
-  if (ch === '&') return '&amp;';
-  if (ch === '<') return '&lt;';
-  if (ch === '>') return '&gt;';
-  return ch;
+async function apiRequestJson<T>(
+  url: string,
+  init?: RequestInit,
+  maxAttempts = 3,
+): Promise<{ status: number; ok: boolean; data: T }> {
+  let lastError: Error | null = null;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    let status = 0;
+    let ok = false;
+    let contentType = '';
+    let responseUrl = url;
+    let text = '';
+
+    try {
+      const res = await fetch(url, {
+        ...init,
+        cache: 'no-store',
+        credentials: 'include',
+      });
+      status = res.status;
+      ok = res.ok;
+      contentType = res.headers.get('content-type') || '';
+      responseUrl = res.url || url;
+      text = await res.text();
+    } catch {
+      try {
+        const fallback = await xhrRequest(url, init);
+        status = fallback.status;
+        ok = fallback.ok;
+        contentType = fallback.contentType;
+        responseUrl = fallback.responseUrl;
+        text = fallback.text;
+      } catch (xhrErr) {
+        lastError =
+          xhrErr instanceof Error
+            ? xhrErr
+            : new Error('No se pudo conectar con el servidor.');
+        if (attempt < maxAttempts - 1) {
+          await new Promise((r) => window.setTimeout(r, 600 * (attempt + 1)));
+          continue;
+        }
+        throw lastError;
+      }
+    }
+
+    const trimmed = text.trimStart();
+    const lower = trimmed.slice(0, 64).toLowerCase();
+    const isHtml =
+      contentType.includes('text/html') ||
+      lower.startsWith('<!doctype') ||
+      lower.startsWith('<html') ||
+      lower.startsWith('<');
+
+    if (isHtml) {
+      const msg = describeHtmlApiResponse(status, responseUrl, text);
+      const isStaticOrCookieBlock =
+        status === 404 ||
+        (typeof window !== 'undefined' && window.location.hostname.endsWith('github.io')) ||
+        responseUrl.includes('__cookie_check') ||
+        responseUrl.includes('applet-auth-bridge');
+      if (!isStaticOrCookieBlock && attempt < maxAttempts - 1) {
+        lastError = new Error(msg);
+        await new Promise((r) => window.setTimeout(r, 700 * (attempt + 1)));
+        continue;
+      }
+      throw new Error(msg);
+    }
+
+    try {
+      const parsed = (trimmed ? JSON.parse(text) : {}) as T;
+      return { status, ok, data: parsed };
+    } catch {
+      lastError = new Error('Respuesta inválida del servidor.');
+      if (attempt < maxAttempts - 1) {
+        await new Promise((r) => window.setTimeout(r, 500));
+        continue;
+      }
+      throw lastError;
+    }
+  }
+
+  throw lastError ?? new Error('No se pudo conectar con Shopify.');
 }
 
-function renderTitleHtml(name: string): string {
-  return name
-    .toUpperCase()
-    .split(' ')
-    .filter(Boolean)
-    .map((word) => {
-      const chars = Array.from(word)
-        .map((ch) => `<span class="ch">${escapeHtmlChar(ch)}</span>`)
-        .join('');
-      return `<span class="word">${chars}</span>`;
-    })
-    .join(' ');
-}
+/* ================= REUSABLE COMPONENTS ================= */
 
-function escapeHtmlText(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
-}
-
-function PandaPopMark({ className }: { className?: string }) {
+function FadeIn({
+  children,
+  delay = 0,
+  duration = 0.7,
+  x = 0,
+  y = 30,
+  className = '',
+}: {
+  children: React.ReactNode;
+  delay?: number;
+  duration?: number;
+  x?: number;
+  y?: number;
+  className?: string;
+}) {
   return (
-    <svg viewBox="0 0 36 36" className={className} aria-hidden="true">
-      <circle className="brand-bg" cx="18" cy="18" r="18" />
-      {/* Panda ears */}
-      <circle className="brand-fg" cx="10.2" cy="10.5" r="3.4" />
-      <circle className="brand-fg" cx="25.8" cy="10.5" r="3.4" />
-      {/* Panda head */}
-      <circle className="brand-fg" cx="18" cy="19.5" r="8.6" />
-      {/* Panda eye patches */}
-      <ellipse className="brand-bg" cx="14.6" cy="18.6" rx="2.1" ry="2.6" transform="rotate(-14 14.6 18.6)" />
-      <ellipse className="brand-bg" cx="21.4" cy="18.6" rx="2.1" ry="2.6" transform="rotate(14 21.4 18.6)" />
-      <circle className="brand-fg" cx="14.7" cy="18.3" r="0.7" />
-      <circle className="brand-fg" cx="21.3" cy="18.3" r="0.7" />
-      {/* Nose */}
-      <ellipse className="brand-bg" cx="18" cy="22.1" rx="1.6" ry="1.1" />
-    </svg>
+    <motion.div
+      className={className}
+      initial={{ opacity: 0, x, y }}
+      whileInView={{ opacity: 1, x: 0, y: 0 }}
+      viewport={{ once: true, margin: '50px', amount: 0 }}
+      transition={{ duration, delay, ease: [0.25, 0.1, 0.25, 1] }}
+    >
+      {children}
+    </motion.div>
   );
 }
+
+function Magnet({
+  children,
+  padding = 150,
+  strength = 3,
+  activeTransition = 'transform 0.3s ease-out',
+  inactiveTransition = 'transform 0.6s ease-in-out',
+  className = '',
+}: {
+  children: React.ReactNode;
+  padding?: number;
+  strength?: number;
+  activeTransition?: string;
+  inactiveTransition?: string;
+  className?: string;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [isActive, setIsActive] = useState(false);
+  const [pos, setPos] = useState({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const onMouseMove = (e: MouseEvent) => {
+      const el = ref.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const distX = Math.abs(e.clientX - centerX);
+      const distY = Math.abs(e.clientY - centerY);
+
+      if (distX < rect.width / 2 + padding && distY < rect.height / 2 + padding) {
+        setIsActive(true);
+        setPos({
+          x: (e.clientX - centerX) / strength,
+          y: (e.clientY - centerY) / strength,
+        });
+      } else {
+        setIsActive(false);
+        setPos({ x: 0, y: 0 });
+      }
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    return () => window.removeEventListener('mousemove', onMouseMove);
+  }, [padding, strength]);
+
+  return (
+    <div ref={ref} className={className}>
+      <div
+        style={{
+          transform: `translate3d(${pos.x}px, ${pos.y}px, 0)`,
+          transition: isActive ? activeTransition : inactiveTransition,
+          willChange: 'transform',
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function InteractivePuppyHero({ src }: { src: string }) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const rawEyeX = useMotionValue(0);
+  const rawEyeY = useMotionValue(0);
+  const rawHeadX = useMotionValue(0);
+  const rawHeadY = useMotionValue(0);
+  const rawRotateY = useMotionValue(0);
+  const rawRotateX = useMotionValue(0);
+  const rawTiltZ = useMotionValue(0);
+
+  const eyeX = useSpring(rawEyeX, { stiffness: 190, damping: 22, mass: 0.4 });
+  const eyeY = useSpring(rawEyeY, { stiffness: 190, damping: 22, mass: 0.4 });
+  const corneaX = useTransform(eyeX, (v) => v * 0.28);
+  const corneaY = useTransform(eyeY, (v) => v * 0.28);
+
+  const headX = useSpring(rawHeadX, { stiffness: 65, damping: 18, mass: 0.9 });
+  const headY = useSpring(rawHeadY, { stiffness: 65, damping: 18, mass: 0.9 });
+  const rotateY = useSpring(rawRotateY, { stiffness: 70, damping: 20, mass: 0.9 });
+  const rotateX = useSpring(rawRotateX, { stiffness: 70, damping: 20, mass: 0.9 });
+  const tiltZ = useSpring(rawTiltZ, { stiffness: 65, damping: 18, mass: 0.9 });
+
+  useEffect(() => {
+    const updateFromPoint = (clientX: number, clientY: number) => {
+      const el = containerRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      // Approximate center between the puppy's eyes inside the 779x975 portrait
+      const eyesCenterX = rect.left + rect.width * 0.5;
+      const eyesCenterY = rect.top + rect.height * 0.28;
+
+      const scaleX = Math.max(window.innerWidth * 0.42, 260);
+      const scaleY = Math.max(window.innerHeight * 0.42, 240);
+
+      let nx = Math.max(-1, Math.min(1, (clientX - eyesCenterX) / scaleX));
+      let ny = Math.max(-1, Math.min(1, (clientY - eyesCenterY) / scaleY));
+      const mag = Math.hypot(nx, ny);
+      if (mag > 1) {
+        nx /= mag;
+        ny /= mag;
+      }
+
+      rawEyeX.set(nx * 9.5);
+      rawEyeY.set(ny * 7.5);
+      rawHeadX.set(nx * 13);
+      rawHeadY.set(ny * 5);
+      rawRotateY.set(nx * 6);
+      rawRotateX.set(-ny * 4.2);
+      rawTiltZ.set(nx * 1.8);
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      updateFromPoint(e.clientX, e.clientY);
+    };
+
+    const resetGaze = () => {
+      rawEyeX.set(0);
+      rawEyeY.set(0);
+      rawHeadX.set(0);
+      rawHeadY.set(0);
+      rawRotateY.set(0);
+      rawRotateX.set(0);
+      rawTiltZ.set(0);
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.addEventListener('mouseleave', resetGaze);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('mouseleave', resetGaze);
+    };
+  }, [rawEyeX, rawEyeY, rawHeadX, rawHeadY, rawRotateX, rawRotateY, rawTiltZ]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="pointer-events-none relative mx-auto aspect-[779/975] w-[min(100%,calc(75vh*779/975))] sm:w-[min(100%,calc(78vh*779/975))]"
+      style={{ perspective: 1000 }}
+    >
+      {/* Continuous gentle idle breathing & subtle float */}
+      <motion.div
+        className="w-full h-full"
+        animate={{
+          y: [0, -8, 0],
+          rotate: [-0.85, 0.85, -0.85],
+          scale: [1, 1.012, 1],
+        }}
+        transition={{
+          y: { duration: 4.8, repeat: Infinity, ease: 'easeInOut' },
+          rotate: { duration: 6.4, repeat: Infinity, ease: 'easeInOut' },
+          scale: { duration: 4.8, repeat: Infinity, ease: 'easeInOut' },
+        }}
+        style={{ transformOrigin: '50% 85%' }}
+      >
+        {/* Smooth pointer-following 3D lean */}
+        <motion.div
+          className="relative w-full h-full"
+          style={{
+            x: headX,
+            y: headY,
+            rotateX,
+            rotateY,
+            rotateZ: tiltZ,
+            transformStyle: 'preserve-3d',
+            willChange: 'transform',
+          }}
+        >
+          <img
+            src={src}
+            alt="Black Schnauzer puppy 3D portrait"
+            referrerPolicy="no-referrer"
+            className="w-full h-full block select-none"
+            draggable={false}
+          />
+
+          {/* Interactive SVG Eyes synced 1:1 with the 779x975 portrait */}
+          <svg
+            viewBox="0 0 779 975"
+            className="absolute inset-0 w-full h-full pointer-events-none select-none"
+            aria-hidden="true"
+          >
+            <defs>
+              <clipPath id="puppy-left-eye-clip">
+                <ellipse cx="275" cy="272.5" rx="38.5" ry="34" />
+              </clipPath>
+              <clipPath id="puppy-right-eye-clip">
+                <ellipse cx="505.5" cy="272.5" rx="39.5" ry="34" />
+              </clipPath>
+
+              <radialGradient id="puppy-sclera-grad" cx="50%" cy="46%" r="58%">
+                <stop offset="0%" stopColor="#FFFFFF" />
+                <stop offset="68%" stopColor="#DCE5F0" />
+                <stop offset="100%" stopColor="#7A8AA3" />
+              </radialGradient>
+
+              <radialGradient id="puppy-iris-grad" cx="50%" cy="54%" r="52%">
+                <stop offset="0%" stopColor="#120905" />
+                <stop offset="52%" stopColor="#3B1E0C" />
+                <stop offset="82%" stopColor="#7C4B24" />
+                <stop offset="96%" stopColor="#432410" />
+                <stop offset="100%" stopColor="#140B06" />
+              </radialGradient>
+
+              <linearGradient id="puppy-upper-lid-shadow" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#08050C" stopOpacity="0.72" />
+                <stop offset="45%" stopColor="#08050C" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="#08050C" stopOpacity="0" />
+              </linearGradient>
+
+              <linearGradient id="puppy-blink-lid" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#26202E" />
+                <stop offset="75%" stopColor="#17131D" />
+                <stop offset="100%" stopColor="#09070D" />
+              </linearGradient>
+            </defs>
+
+            {/* LEFT EYE */}
+            <g clipPath="url(#puppy-left-eye-clip)">
+              <ellipse cx="275" cy="272.5" rx="40" ry="35" fill="url(#puppy-sclera-grad)" />
+              <motion.g style={{ x: eyeX, y: eyeY }}>
+                <circle cx="277.5" cy="272.5" r="32.5" fill="url(#puppy-iris-grad)" />
+                <ellipse cx="277.5" cy="291" rx="18" ry="6.5" fill="#9A5F30" opacity="0.32" />
+                <circle cx="277.5" cy="272.5" r="20.5" fill="#050408" />
+                <motion.g style={{ x: corneaX, y: corneaY }}>
+                  <ellipse
+                    cx="289"
+                    cy="259"
+                    rx="9.5"
+                    ry="7.5"
+                    transform="rotate(-22 289 259)"
+                    fill="#FFFFFF"
+                    opacity="0.94"
+                  />
+                  <circle cx="264" cy="285" r="3.4" fill="#DCE5F0" opacity="0.65" />
+                </motion.g>
+              </motion.g>
+              <rect x="234" y="236" width="84" height="40" fill="url(#puppy-upper-lid-shadow)" />
+              <motion.rect
+                x="234"
+                y="236"
+                width="84"
+                fill="url(#puppy-blink-lid)"
+                initial={{ height: 0 }}
+                animate={{ height: [0, 0, 76, 0] }}
+                transition={{
+                  duration: 4.8,
+                  times: [0, 0.945, 0.972, 1],
+                  repeat: Infinity,
+                  ease: 'easeInOut',
+                }}
+              />
+            </g>
+
+            {/* RIGHT EYE */}
+            <g clipPath="url(#puppy-right-eye-clip)">
+              <ellipse cx="505.5" cy="272.5" rx="41" ry="35" fill="url(#puppy-sclera-grad)" />
+              <motion.g style={{ x: eyeX, y: eyeY }}>
+                <circle cx="503" cy="272.5" r="32.5" fill="url(#puppy-iris-grad)" />
+                <ellipse cx="503" cy="291" rx="18" ry="6.5" fill="#9A5F30" opacity="0.32" />
+                <circle cx="503" cy="272.5" r="20.5" fill="#050408" />
+                <motion.g style={{ x: corneaX, y: corneaY }}>
+                  <ellipse
+                    cx="514.5"
+                    cy="259"
+                    rx="9.5"
+                    ry="7.5"
+                    transform="rotate(-22 514.5 259)"
+                    fill="#FFFFFF"
+                    opacity="0.94"
+                  />
+                  <circle cx="489.5" cy="285" r="3.4" fill="#DCE5F0" opacity="0.65" />
+                </motion.g>
+              </motion.g>
+              <rect x="464" y="236" width="86" height="40" fill="url(#puppy-upper-lid-shadow)" />
+              <motion.rect
+                x="464"
+                y="236"
+                width="86"
+                fill="url(#puppy-blink-lid)"
+                initial={{ height: 0 }}
+                animate={{ height: [0, 0, 76, 0] }}
+                transition={{
+                  duration: 4.8,
+                  times: [0, 0.945, 0.972, 1],
+                  repeat: Infinity,
+                  ease: 'easeInOut',
+                }}
+              />
+            </g>
+
+            {/* ENGRAVED "COCO" METAL BONE COLLAR TAG */}
+            <g aria-hidden="true">
+              <text
+                x="390"
+                y="657.8"
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill="#FFFFFF"
+                opacity="0.72"
+                style={{
+                  fontFamily: "'Kanit', sans-serif",
+                  fontSize: '15.5px',
+                  fontWeight: 800,
+                  letterSpacing: '0.12em',
+                }}
+              >
+                COCO
+              </text>
+              <text
+                x="390"
+                y="655.9"
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill="#0D1420"
+                opacity="0.84"
+                style={{
+                  fontFamily: "'Kanit', sans-serif",
+                  fontSize: '15.5px',
+                  fontWeight: 800,
+                  letterSpacing: '0.12em',
+                }}
+              >
+                COCO
+              </text>
+              <text
+                x="390"
+                y="656.7"
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill="#202B3C"
+                opacity="0.92"
+                stroke="#0F172A"
+                strokeWidth="0.35"
+                style={{
+                  fontFamily: "'Kanit', sans-serif",
+                  fontSize: '15.5px',
+                  fontWeight: 800,
+                  letterSpacing: '0.12em',
+                }}
+              >
+                COCO
+              </text>
+            </g>
+          </svg>
+        </motion.div>
+      </motion.div>
+    </div>
+  );
+}
+
+const HERO_PRODUCT_SLOTS = [
+  {
+    posClass: 'left-[3%] sm:left-[7%] md:left-[10%] lg:left-[14%] top-[23%] sm:top-[22%]',
+    dx: 18,
+    dy: -16,
+    rot: -6,
+    baseRot: -5,
+    duration: 6.4,
+    delay: 0.15,
+    parallax: -16,
+  },
+  {
+    posClass: 'left-[2%] sm:left-[4%] md:left-[6%] lg:left-[8%] top-[43%] sm:top-[42%]',
+    dx: 22,
+    dy: 14,
+    rot: 5,
+    baseRot: 4,
+    duration: 7.2,
+    delay: 0.3,
+    parallax: -22,
+  },
+  {
+    posClass: 'left-[5%] sm:left-[10%] md:left-[14%] lg:left-[18%] top-[61%] sm:top-[61%]',
+    dx: 16,
+    dy: -14,
+    rot: -4,
+    baseRot: -3,
+    duration: 5.9,
+    delay: 0.45,
+    parallax: -14,
+  },
+  {
+    posClass: 'right-[3%] sm:right-[7%] md:right-[10%] lg:right-[14%] top-[24%] sm:top-[23%]',
+    dx: -18,
+    dy: -15,
+    rot: 6,
+    baseRot: 5,
+    duration: 6.8,
+    delay: 0.2,
+    parallax: 16,
+  },
+  {
+    posClass: 'right-[2%] sm:right-[4%] md:right-[6%] lg:right-[8%] top-[44%] sm:top-[43%]',
+    dx: -22,
+    dy: 15,
+    rot: -5,
+    baseRot: -4,
+    duration: 7.5,
+    delay: 0.35,
+    parallax: 22,
+  },
+  {
+    posClass: 'right-[5%] sm:right-[10%] md:right-[14%] lg:right-[18%] top-[61%] sm:top-[60%]',
+    dx: -16,
+    dy: -14,
+    rot: 4,
+    baseRot: 3,
+    duration: 6.1,
+    delay: 0.5,
+    parallax: 14,
+  },
+] as const;
+
+function FloatingLiquidGlassProducts({
+  products,
+  onSelectProduct,
+}: {
+  products: ShopifyProduct[];
+  onSelectProduct: (product: ShopifyProduct) => void;
+}) {
+  const rawMouseX = useMotionValue(0);
+  const rawMouseY = useMotionValue(0);
+  const smoothX = useSpring(rawMouseX, { stiffness: 55, damping: 18, mass: 0.9 });
+  const smoothY = useSpring(rawMouseY, { stiffness: 55, damping: 18, mass: 0.9 });
+
+  useEffect(() => {
+    const onPointerMove = (e: PointerEvent) => {
+      const nx = (e.clientX / Math.max(window.innerWidth, 1) - 0.5) * 2;
+      const ny = (e.clientY / Math.max(window.innerHeight, 1) - 0.5) * 2;
+      rawMouseX.set(nx);
+      rawMouseY.set(ny);
+    };
+    const onMouseLeave = () => {
+      rawMouseX.set(0);
+      rawMouseY.set(0);
+    };
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.addEventListener('mouseleave', onMouseLeave);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('mouseleave', onMouseLeave);
+    };
+  }, [rawMouseX, rawMouseY]);
+
+  const floatingItems = useMemo(
+    () =>
+      products
+        .filter((p) => {
+          const url = p.images[0]?.url ?? p.variants[0]?.image?.url;
+          return isSafeHttpUrl(url);
+        })
+        .slice(0, HERO_PRODUCT_SLOTS.length),
+    [products],
+  );
+
+  if (floatingItems.length === 0) return null;
+
+  return (
+    <div
+      aria-label="Productos destacados flotando"
+      className="absolute inset-0 z-[6] pointer-events-none overflow-hidden"
+    >
+      {floatingItems.map((product, idx) => {
+        const slot = HERO_PRODUCT_SLOTS[idx];
+        const imgObj = product.images[0] ?? product.variants[0]?.image;
+        const imgUrl = imgObj?.url ?? '';
+        const price = product.priceRange.minVariantPrice;
+
+        return (
+          <FloatingGlassProductTile
+            key={product.id}
+            product={product}
+            imgUrl={imgUrl}
+            imgAlt={imgObj?.altText || product.title}
+            priceLabel={formatMoney(price.amount, price.currencyCode)}
+            slot={slot}
+            smoothX={smoothX}
+            smoothY={smoothY}
+            onClick={() => onSelectProduct(product)}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function FloatingGlassProductTile({
+  product,
+  imgUrl,
+  imgAlt,
+  priceLabel,
+  slot,
+  smoothX,
+  smoothY,
+  onClick,
+}: {
+  product: ShopifyProduct;
+  imgUrl: string;
+  imgAlt: string;
+  priceLabel: string;
+  slot: (typeof HERO_PRODUCT_SLOTS)[number];
+  smoothX: MotionValue<number>;
+  smoothY: MotionValue<number>;
+  onClick: () => void;
+}) {
+  const parallaxX = useTransform(smoothX, (v) => v * slot.parallax);
+  const parallaxY = useTransform(smoothY, (v) => v * (Math.abs(slot.parallax) * 0.65));
+  const useTransparentCutout = /mouse/i.test(product.title);
+  const cutoutSrc = useTransparentCutout
+    ? `/api/shopify/cutout?url=${encodeURIComponent(imgUrl)}`
+    : imgUrl;
+  const [resolvedSrc, setResolvedSrc] = useState(cutoutSrc);
+
+  useEffect(() => {
+    setResolvedSrc(cutoutSrc);
+  }, [cutoutSrc]);
+
+  return (
+    <motion.div
+      className={`absolute ${slot.posClass} pointer-events-auto`}
+      initial={{ opacity: 0, scale: 0.75 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: 0.7, delay: slot.delay, ease: [0.22, 1, 0.36, 1] }}
+      style={{ x: parallaxX, y: parallaxY }}
+    >
+      <motion.button
+        type="button"
+        onClick={onClick}
+        aria-label={`Ver ${product.title} (${priceLabel})`}
+        whileHover={{ scale: 1.09, y: -6 }}
+        whileTap={{ scale: 0.96 }}
+        animate={{
+          x: [0, slot.dx, -slot.dx * 0.35, 0],
+          y: [0, slot.dy, -slot.dy * 0.55, 0],
+          rotate: [slot.baseRot, slot.baseRot + slot.rot, slot.baseRot - slot.rot * 0.5, slot.baseRot],
+        }}
+        transition={{
+          x: { duration: slot.duration, repeat: Infinity, ease: 'easeInOut' },
+          y: { duration: slot.duration * 0.88, repeat: Infinity, ease: 'easeInOut' },
+          rotate: { duration: slot.duration * 1.1, repeat: Infinity, ease: 'easeInOut' },
+        }}
+        className="group relative aspect-square w-[68px] sm:w-[96px] md:w-[116px] lg:w-[134px] rounded-[20px] sm:rounded-[26px] p-2 sm:p-2.5 bg-white/40 backdrop-blur-2xl backdrop-saturate-150 border border-white/90 ring-1 ring-inset ring-white/55 shadow-[0_18px_40px_-10px_rgba(32,43,60,0.18),0_4px_12px_rgba(37,99,235,0.12),inset_0_1px_1px_rgba(255,255,255,0.95)] cursor-pointer transition-shadow duration-300 hover:shadow-[0_24px_48px_-10px_rgba(37,99,235,0.28),inset_0_2px_3px_rgba(255,255,255,0.98)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+      >
+        {/* Liquid Glass diagonal sheen & specular rim */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-[inherit] bg-gradient-to-br from-white/85 via-white/15 to-[#2563EB]/15"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-3 top-1 h-[2px] rounded-full bg-white/95 blur-[0.4px]"
+        />
+
+        {/* Inner square product showcase without white box */}
+        <div
+          className={`relative z-10 w-full h-full rounded-[14px] sm:rounded-[18px] overflow-hidden flex items-center justify-center ${
+            useTransparentCutout ? 'p-1.5 sm:p-2' : ''
+          }`}
+        >
+          <img
+            src={resolvedSrc}
+            alt={imgAlt}
+            loading="eager"
+            referrerPolicy="no-referrer"
+            onError={() => {
+              if (resolvedSrc !== imgUrl) {
+                setResolvedSrc(imgUrl);
+              }
+            }}
+            className={`w-full h-full select-none transition-transform duration-300 group-hover:scale-105 ${
+              useTransparentCutout
+                ? 'object-contain drop-shadow-[0_8px_16px_rgba(32,43,60,0.22)]'
+                : 'object-cover'
+            }`}
+            draggable={false}
+          />
+        </div>
+
+        {/* Floating glass price pill on hover */}
+        <span className="pointer-events-none absolute -bottom-2.5 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap rounded-full bg-[#202B3C]/95 backdrop-blur-md px-2.5 py-0.5 text-[10px] sm:text-[11px] font-medium tracking-wide text-[#FFFFFF] opacity-0 translate-y-1 transition-all duration-200 group-hover:opacity-100 group-hover:translate-y-0 shadow-lg">
+          {priceLabel}
+        </span>
+      </motion.button>
+    </motion.div>
+  );
+}
+
+function ContactButton({
+  label = 'Contact Me',
+  onClick,
+  className = '',
+  disabled = false,
+}: {
+  label?: string;
+  onClick?: () => void;
+  className?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className={`contact-pill-btn rounded-full px-8 py-3 sm:px-10 sm:py-3.5 md:px-12 md:py-4 text-xs sm:text-sm md:text-base font-medium uppercase tracking-widest text-white cursor-pointer transition-transform duration-200 active:scale-95 ${className}`}
+    >
+      {label}
+    </button>
+  );
+}
+
+function LiveProjectButton({
+  label = 'Live Project',
+  onClick,
+  className = '',
+}: {
+  label?: string;
+  onClick?: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-full border-2 border-[#2563EB] text-[#2563EB] font-medium uppercase tracking-widest px-8 py-3 sm:px-10 sm:py-3.5 text-sm sm:text-base hover:bg-[#2563EB] hover:text-[#FFFFFF] transition-colors duration-200 cursor-pointer inline-flex items-center gap-2 ${className}`}
+    >
+      <span>{label}</span>
+    </button>
+  );
+}
+
+function AnimatedChar({
+  char,
+  progress,
+  start,
+  end,
+}: {
+  char: string;
+  progress: MotionValue<number>;
+  start: number;
+  end: number;
+}) {
+  const opacity = useTransform(progress, [start, end], [0.2, 1]);
+  return (
+    <span className="relative inline-block">
+      <span className="opacity-0 pointer-events-none select-none" aria-hidden="true">
+        {char === ' ' ? '\u00A0' : char}
+      </span>
+      <motion.span className="absolute inset-0" style={{ opacity }}>
+        {char === ' ' ? '\u00A0' : char}
+      </motion.span>
+    </span>
+  );
+}
+
+function AnimatedText({ paragraphs }: { paragraphs: readonly string[] }) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ['start 0.82', 'end 0.28'],
+  });
+
+  const tokens = useMemo(() => {
+    let running = 0;
+    const parsedParagraphs = paragraphs.map((paragraph) => {
+      const words = paragraph.split(' ');
+      const grouped: { word: string; items: { char: string; idx: number }[] }[] = [];
+
+      for (let wIdx = 0; wIdx < words.length; wIdx++) {
+        const w = words[wIdx];
+        const items: { char: string; idx: number }[] = [];
+        for (const ch of Array.from(w)) {
+          items.push({ char: ch, idx: running++ });
+        }
+        grouped.push({ word: w, items });
+        if (wIdx < words.length - 1) {
+          running++;
+        }
+      }
+      running++;
+      return grouped;
+    });
+
+    return { parsedParagraphs, total: Math.max(1, running) };
+  }, [paragraphs]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="flex flex-col items-center gap-5 max-w-[640px]"
+    >
+      {tokens.parsedParagraphs.map((grouped, pIdx) => (
+        <p
+          key={pIdx}
+          className="text-[#202B3C] font-medium text-center leading-relaxed"
+          style={{ fontSize: 'clamp(0.98rem, 1.75vw, 1.25rem)' }}
+        >
+          {grouped.map((group, gIdx) => (
+            <React.Fragment key={gIdx}>
+              <span className="inline-block whitespace-nowrap">
+                {group.items.map(({ char, idx }) => {
+                  const start = Math.max(0, Math.min(0.95, idx / tokens.total - 0.1));
+                  const end = Math.max(start + 0.02, Math.min(1, idx / tokens.total + 0.05));
+                  return (
+                    <AnimatedChar
+                      key={idx}
+                      char={char}
+                      progress={scrollYProgress}
+                      start={start}
+                      end={end}
+                    />
+                  );
+                })}
+              </span>
+              {gIdx < grouped.length - 1 && ' '}
+            </React.Fragment>
+          ))}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function AboutCornerProp({
+  src,
+  alt,
+  floatDuration = 5.4,
+  floatDelay = 0,
+  rotateRange = [-2, 2],
+}: {
+  src: string;
+  alt: string;
+  floatDuration?: number;
+  floatDelay?: number;
+  rotateRange?: [number, number];
+}) {
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <motion.div
+      animate={{
+        y: [0, -10, 0],
+        rotate: [rotateRange[0], rotateRange[1], rotateRange[0]],
+      }}
+      transition={{
+        duration: floatDuration,
+        delay: floatDelay,
+        repeat: Infinity,
+        ease: 'easeInOut',
+      }}
+      className="relative w-full pointer-events-none select-none"
+    >
+      {failed ? (
+        <div className="aspect-square w-full rounded-3xl bg-[#2563EB]/10 border border-[#2563EB]/25 flex items-center justify-center text-[#2563EB]">
+          <Sparkles className="w-8 h-8" />
+        </div>
+      ) : (
+        <img
+          src={src}
+          alt={alt}
+          draggable={false}
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+          className="w-full h-auto block object-contain"
+          style={{
+            filter:
+              'drop-shadow(0 22px 24px rgba(37, 99, 235, 0.38)) drop-shadow(0 6px 12px rgba(37, 99, 235, 0.24))',
+          }}
+        />
+      )}
+    </motion.div>
+  );
+}
+
+function StickyProjectCard({
+  project,
+  index,
+  totalCards,
+  onOpenProject,
+}: {
+  project: VesperProject;
+  index: number;
+  totalCards: number;
+  onOpenProject: (project: VesperProject) => void;
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ['start start', 'end start'],
+  });
+
+  const targetScale = 1 - (totalCards - 1 - index) * 0.03;
+  const scale = useTransform(scrollYProgress, [0, 1], [1, targetScale]);
+
+  return (
+    <div ref={containerRef} className="h-[85vh] flex items-start justify-center">
+      <motion.article
+        style={{
+          scale,
+          top: `calc(6rem + ${index * 28}px)`,
+        }}
+        className="sticky top-24 md:top-32 w-full max-w-6xl rounded-[36px] sm:rounded-[44px] md:rounded-[52px] border border-[#202B3C]/15 bg-[#FFFFFF] p-4 sm:p-6 md:p-8 shadow-[0_24px_60px_-24px_rgba(32,43,60,0.16)]"
+      >
+        {/* Top Row */}
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 sm:pb-6">
+          <div className="flex items-center gap-4 sm:gap-6">
+            <span
+              className="font-black text-[#2563EB] leading-none"
+              style={{ fontSize: 'clamp(2.5rem, 6vw, 4.75rem)' }}
+            >
+              {project.num}
+            </span>
+            <div>
+              <span className="block text-xs sm:text-sm uppercase tracking-widest text-[#202B3C]/70 font-medium">
+                {project.category}
+              </span>
+              <h3
+                className="font-bold uppercase tracking-tight text-[#202B3C] leading-none mt-1"
+                style={{ fontSize: 'clamp(1.25rem, 2.8vw, 2.25rem)' }}
+              >
+                {project.title}
+              </h3>
+            </div>
+          </div>
+
+          <LiveProjectButton onClick={() => onOpenProject(project)} />
+        </div>
+
+        {/* Bottom Row: 40% left (2 stacked) + 60% right (1 tall) */}
+        <div className="grid grid-cols-1 md:grid-cols-10 gap-4">
+          <div className="md:col-span-4 flex flex-col gap-4">
+            <div
+              className="w-full overflow-hidden rounded-[40px] sm:rounded-[50px] md:rounded-[60px] bg-[#DCE5F0]/50"
+              style={{ height: 'clamp(130px, 16vw, 230px)' }}
+            >
+              <img
+                src={project.images[0]}
+                alt={`${project.title} preview 1`}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div
+              className="w-full overflow-hidden rounded-[40px] sm:rounded-[50px] md:rounded-[60px] bg-[#DCE5F0]/50"
+              style={{ height: 'clamp(160px, 22vw, 340px)' }}
+            >
+              <img
+                src={project.images[1]}
+                alt={`${project.title} preview 2`}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+            </div>
+          </div>
+
+          <div className="md:col-span-6">
+            <div
+              className="w-full overflow-hidden rounded-[40px] sm:rounded-[50px] md:rounded-[60px] bg-[#DCE5F0]/50 h-[220px] md:h-full"
+              style={{ minHeight: 'clamp(220px, 38vw, 586px)' }}
+            >
+              <img
+                src={project.images[2]}
+                alt={`${project.title} showcase`}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+            </div>
+          </div>
+        </div>
+      </motion.article>
+    </div>
+  );
+}
+
+/* ================= MAIN APP ================= */
 
 export default function App() {
-  const reducedMotion = useMemo(
-    () =>
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    [],
-  );
+  // Marquee scroll offset
+  const marqueeRef = useRef<HTMLElement | null>(null);
+  const [marqueeOffset, setMarqueeOffset] = useState(0);
 
-  const stormPieces = useMemo(() => buildStormPieces(), []);
-
-  const [heroEntered, setHeroEntered] = useState(reducedMotion);
-  const [introState, setIntroState] = useState<'cream' | 'out' | 'hidden'>(
-    reducedMotion ? 'hidden' : 'cream',
-  );
-  const [activeRecipe, setActiveRecipe] = useState(0);
-  const [autoplay, setAutoplay] = useState(!reducedMotion);
-  const [activeNav, setActiveNav] = useState<'flavors' | 'inside' | 'shop' | 'range'>('flavors');
-  const [navTheme, setNavTheme] = useState<'default' | 'light' | 'dark'>('default');
-  const [insideStep, setInsideStep] = useState(0);
-  const [shopRevealed, setShopRevealed] = useState(reducedMotion);
-  const [rangeRevealed, setRangeRevealed] = useState(reducedMotion);
-  const [slots, setSlots] = useState<(number | null)[]>([null, null, null]);
-  const [glowColor, setGlowColor] = useState('rgba(238, 158, 92, 0.72)');
-  const [buyAdded, setBuyAdded] = useState(false);
-
-  // Real Shopify Storefront Cart state
-  const [cart, setCart] = useState<ShopifyCart | null>(null);
-  const [cartOpen, setCartOpen] = useState(false);
-  const [cartLoading, setCartLoading] = useState(false);
-  const [cartMutating, setCartMutating] = useState(false);
-  const [cartError, setCartError] = useState<string | null>(null);
-  const [addingKey, setAddingKey] = useState<string | null>(null);
-  const cartCount = cart?.totalQuantity ?? 0;
-  const cartOpenRef = useRef(false);
+  // Modals & Drawers
+  const [contactOpen, setContactOpen] = useState(false);
+  const [activeProject, setActiveProject] = useState<VesperProject | null>(null);
+  const [contactSent, setContactSent] = useState(false);
+  const [contactForm, setContactForm] = useState({ name: '', email: '', message: '' });
 
   // Real Shopify Storefront data
   const [shopifyLoading, setShopifyLoading] = useState(true);
@@ -273,479 +1241,77 @@ export default function App() {
   const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({});
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
+  // Real Shopify Storefront Cart state
+  const [cart, setCart] = useState<ShopifyCart | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [cartLoading, setCartLoading] = useState(false);
+  const [cartMutating, setCartMutating] = useState(false);
+  const [cartError, setCartError] = useState<string | null>(null);
+  const [addingKey, setAddingKey] = useState<string | null>(null);
+  const cartCount = cart?.totalQuantity ?? 0;
+
   const storeName = shopifyShop?.name?.trim() || 'Panda Pop';
 
-  const storeItems: Store3DItem[] = useMemo(() => {
-    return shopifyProducts.map((product, idx) => {
-      const price = product.variants[0]?.price ?? product.priceRange.minVariantPrice;
-      const firstImg = product.images[0]?.url;
-      return {
-        id: product.id,
-        index: idx,
-        storeName,
-        shortTitle: shortenProductTitle(product.title, 4),
-        fullTitle: product.title,
-        priceLabel: formatMoney(price.amount, price.currencyCode),
-        availableForSale: product.availableForSale,
-        variantsCount: product.variants.length,
-        imageUrl: isSafeHttpUrl(firstImg) ? firstImg : null,
-        color: getRecipeColor(idx),
-        description: product.description,
-        specs: extractProductSpecs(product),
-        barcode: `7 750918 ${String(240010 + idx * 7).padStart(6, '0')}`,
-      };
-    });
-  }, [shopifyProducts, storeName]);
-
-  const galleryPools: string[][] = useMemo(() => {
-    const allSafe = shopifyProducts
-      .flatMap((p) => p.images.map((im) => im.url))
-      .filter(isSafeHttpUrl);
-
-    return shopifyProducts.map((p) => {
-      const own = p.images.map((im) => im.url).filter(isSafeHttpUrl);
-      if (own.length > 0) return own;
-      return allSafe;
-    });
-  }, [shopifyProducts]);
-
-  const activeNavRef = useRef<'flavors' | 'inside' | 'shop' | 'range'>('flavors');
-  const glowRef = useRef<HTMLDivElement | null>(null);
-
-  // DOM refs
-  const navPillRef = useRef<HTMLDivElement | null>(null);
-  const navHlRef = useRef<HTMLDivElement | null>(null);
-  const navLinkRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
-  const bagChipRef = useRef<HTMLButtonElement | null>(null);
-  const badgeRef = useRef<HTMLSpanElement | null>(null);
-
-  const flavorsRef = useRef<HTMLElement | null>(null);
-  const revealRef = useRef<HTMLDivElement | null>(null);
-  const arcRef = useRef<HTMLDivElement | null>(null);
-  const titleRef = useRef<HTMLHeadingElement | null>(null);
-  const countRef = useRef<HTMLDivElement | null>(null);
-  const bitRefs = useRef<(HTMLDivElement | null)[]>([]);
-
-  const insideRef = useRef<HTMLElement | null>(null);
-  const insideDarkRef = useRef<HTMLDivElement | null>(null);
-  const insideBackStageRef = useRef<HTMLDivElement | null>(null);
-  const insideFrontRef = useRef<HTMLDivElement | null>(null);
-  const insideFrontStageRef = useRef<HTMLDivElement | null>(null);
-  const insideNumRef = useRef<HTMLDivElement | null>(null);
-  const insideHeadRef = useRef<HTMLHeadingElement | null>(null);
-  const insideCapRef = useRef<HTMLParagraphElement | null>(null);
-  const inBarRef = useRef<HTMLDivElement | null>(null);
-  const stormBitRefs = useRef<(HTMLDivElement | null)[]>([]);
-
-  const shopRef = useRef<HTMLElement | null>(null);
-  const cardsRef = useRef<HTMLDivElement | null>(null);
-  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const cardPkRefs = useRef<(HTMLDivElement | null)[]>([]);
-
-  const rangeRef = useRef<HTMLElement | null>(null);
-  const slotPkRefs = useRef<(HTMLImageElement | null)[]>([]);
-
-  // Mutable animation & 3D state refs
-  const engineRef = useRef<Woofle3DEngine | null>(null);
-  const creatingEngineRef = useRef(false);
-  const storeItemsRef = useRef<Store3DItem[]>([]);
-  const galleryPoolsRef = useRef<string[][]>([]);
-  const storeNameRef = useRef(storeName);
-
-  const enteredRef = useRef(reducedMotion);
-  const autoplayRef = useRef(!reducedMotion);
-  const activeRecipeRef = useRef(0);
-  const targetRef = useRef(0);
-  const posRef = useRef(reducedMotion ? 0 : -2.6);
-  const lastInteractionRef = useRef(performance.now());
-  const draggingRef = useRef(false);
-
-  const slideTweenRef = useRef({
-    active: false,
-    from: 0,
-    to: 0,
-    start: 0,
-    dur: 0,
-    dir: 1,
-    swapped: true,
-    isEntrance: false,
-  });
-
-  const revealAnimRef = useRef({
-    active: false,
-    start: 0,
-    dur: 420,
-    color: getRecipeColor(0),
-    cx: 0,
-    cy: 0,
-    R: 1000,
-  });
-
-  const flipStateRef = useRef({
-    currentAngle: 0,
-    fromAngle: 0,
-    toAngle: 0,
-    start: 0,
-    dur: 0,
-    active: false,
-    step: 0,
-    textSwapped: true,
-    stormQ: 0,
-  });
-
-  const cardTiltRef = useRef<{ x: number; y: number }[]>([]);
-  const phoneCenteredShopRef = useRef(false);
-  const touchedPackRef = useRef(false);
-  const autoFillTimersRef = useRef<number[]>([]);
-  const lastDisplayStepRef = useRef(0);
-
-  useEffect(() => {
-    autoplayRef.current = autoplay;
-  }, [autoplay]);
-
-  useEffect(() => {
-    storeItemsRef.current = storeItems;
-    galleryPoolsRef.current = galleryPools;
-    storeNameRef.current = storeName;
-  }, [galleryPools, storeItems, storeName]);
-
-  const syncTitleSize = useCallback((name: string) => {
-    const el = titleRef.current;
-    if (!el) return;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const size = measureTitleFontSize(name, vw, vh);
-    el.style.fontSize = `${size}px`;
-    if (flavorsRef.current) {
-      flavorsRef.current.style.setProperty('--title-h', `${el.offsetHeight}px`);
-    }
+  const row1Gifs = useMemo(() => {
+    const first11 = MARQUEE_GIFS.slice(0, 11);
+    return [...first11, ...first11, ...first11];
   }, []);
 
-  const swapCounter = useCallback(
-    (numStr: string) => {
-      const el = countRef.current;
-      if (!el) return;
-      if (reducedMotion) {
-        el.textContent = numStr;
-        return;
-      }
-      el.getAnimations().forEach((a) => a.cancel());
-      el.animate(
-        [
-          { translate: '0 0', opacity: 1 },
-          { translate: '0 -10px', opacity: 0 },
-        ],
-        { duration: 220, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' },
-      );
-      window.setTimeout(() => {
-        if (!countRef.current) return;
-        countRef.current.textContent = numStr;
-        countRef.current.getAnimations().forEach((a) => a.cancel());
-        countRef.current.animate(
-          [
-            { translate: '0 14px', opacity: 0 },
-            { translate: '0 0', opacity: 1 },
-          ],
-          { duration: 380, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' },
-        );
-      }, 60);
-    },
-    [reducedMotion],
-  );
+  const row2Gifs = useMemo(() => {
+    const last10 = MARQUEE_GIFS.slice(11);
+    return [...last10, ...last10, ...last10];
+  }, []);
 
-  const swapTitle = useCallback(
-    (name: string, dir: number) => {
-      const el = titleRef.current;
-      if (!el) return;
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const size = measureTitleFontSize(name, vw, vh);
-      el.style.fontSize = `${size}px`;
-
-      if (reducedMotion) {
-        el.innerHTML = `<span class="title-live">${renderTitleHtml(name)}</span>`;
-        if (flavorsRef.current) {
-          flavorsRef.current.style.setProperty('--title-h', `${el.offsetHeight}px`);
-        }
-        return;
-      }
-
-      const existingLive = el.querySelector('.title-live') as HTMLElement | null;
-      if (existingLive) {
-        const clone = existingLive.cloneNode(true) as HTMLElement;
-        clone.className = 'title-out';
-        clone.style.position = 'absolute';
-        clone.style.left = '0';
-        clone.style.right = '0';
-        clone.style.top = '0';
-        clone.style.pointerEvents = 'none';
-        el.appendChild(clone);
-
-        const outChars = Array.from(clone.querySelectorAll('.ch')) as HTMLElement[];
-        const outY = dir >= 0 ? '-110%' : '110%';
-        outChars.forEach((ch, idx) => {
-          ch.animate(
-            [
-              { transform: 'translateY(0)', opacity: 1 },
-              { transform: `translateY(${outY})`, opacity: 0 },
-            ],
-            {
-              duration: 300,
-              delay: idx * 11,
-              easing: 'cubic-bezier(.45,0,.75,.3)',
-              fill: 'forwards',
-            },
-          );
-        });
-        window.setTimeout(() => {
-          clone.remove();
-        }, 340 + outChars.length * 11);
-        existingLive.remove();
-      } else {
-        el.innerHTML = '';
-      }
-
-      const live = document.createElement('span');
-      live.className = 'title-live';
-      live.style.display = 'block';
-      live.innerHTML = renderTitleHtml(name);
-      el.appendChild(live);
-
-      if (flavorsRef.current) {
-        flavorsRef.current.style.setProperty('--title-h', `${el.offsetHeight}px`);
-      }
-
-      const inChars = Array.from(live.querySelectorAll('.ch')) as HTMLElement[];
-      const inY = dir >= 0 ? '110%' : '-110%';
-      inChars.forEach((ch, idx) => {
-        ch.animate(
-          [
-            { transform: `translateY(${inY})`, opacity: 0 },
-            { transform: 'translateY(0)', opacity: 1 },
-          ],
-          {
-            duration: 620,
-            delay: 120 + idx * 22,
-            easing: 'cubic-bezier(.22,1,.36,1)',
-            fill: 'forwards',
-          },
-        );
-      });
-    },
-    [reducedMotion],
-  );
-
-  const startColorReveal = useCallback(
-    (newColor: string) => {
-      const revealEl = revealRef.current;
-      const flavorsEl = flavorsRef.current;
-      if (!revealEl || !flavorsEl) return;
-
-      if (reducedMotion) {
-        document.documentElement.style.setProperty('--flav', newColor);
-        revealEl.style.setProperty('--rv', 'transparent');
-        revealEl.style.maskImage = '';
-        revealEl.style.webkitMaskImage = '';
-        revealAnimRef.current.active = false;
-        return;
-      }
-
-      if (revealAnimRef.current.active) {
-        document.documentElement.style.setProperty('--flav', revealAnimRef.current.color);
-        revealEl.style.setProperty('--rv', 'transparent');
-        revealEl.style.maskImage = '';
-        revealEl.style.webkitMaskImage = '';
-      }
-
-      const rect = flavorsEl.getBoundingClientRect();
-      const vw = window.innerWidth;
-      const heroH = rect.height || window.innerHeight;
-      const { cx, cy } = computeHeroParams(vw, heroH);
-      const R =
-        1.45 *
-        Math.max(
-          Math.hypot(cx, cy),
-          Math.hypot(vw - cx, cy),
-          Math.hypot(cx, heroH - cy),
-          Math.hypot(vw - cx, heroH - cy),
-        );
-
-      revealEl.style.setProperty('--rv', newColor);
-      revealAnimRef.current = {
-        active: true,
-        start: performance.now(),
-        dur: 420,
-        color: newColor,
-        cx,
-        cy,
-        R,
-      };
-    },
-    [reducedMotion],
-  );
-
-  const softCrossfadeInsideText = useCallback(
-    (stepIdx: number, itemIdx: number) => {
-      const numEl = insideNumRef.current;
-      const headEl = insideHeadRef.current;
-      const capEl = insideCapRef.current;
-      if (!numEl || !headEl || !capEl) return;
-
-      const stepData = INSIDE_STATIC_STEPS[stepIdx];
-      const item = storeItemsRef.current[itemIdx];
-
-      const applyText = () => {
-        numEl.textContent = stepData.num;
-        if (stepIdx === 3 && item) {
-          const words = item.shortTitle.toUpperCase().split(' ').filter(Boolean);
-          headEl.innerHTML = words
-            .map((wd) =>
-              wd.length > 8
-                ? `<span class="ln" style="font-size:0.7em">${escapeHtmlText(wd)}</span>`
-                : `<span class="ln">${escapeHtmlText(wd)}</span>`,
-            )
-            .join('');
-          capEl.innerHTML = [
-            escapeHtmlText(item.priceLabel),
-            item.availableForSale ? 'Disponible ahora en Shopify.' : 'Agotado temporalmente.',
-          ].join('<br />');
-        } else if (stepIdx === 2 && item) {
-          headEl.innerHTML = stepData.lines
-            .map((ln) => `<span class="ln">${escapeHtmlText(ln)}</span>`)
-            .join('');
-          const vLabel =
-            item.variantsCount > 1
-              ? `${item.variantsCount} variantes reales.`
-              : 'Edición única en catálogo.';
-          capEl.innerHTML = [
-            escapeHtmlText(vLabel),
-            escapeHtmlText(`Precio: ${item.priceLabel}`),
-          ].join('<br />');
-        } else if (stepIdx === 0) {
-          headEl.innerHTML = stepData.lines
-            .map((ln) => `<span class="ln">${escapeHtmlText(ln)}</span>`)
-            .join('');
-          capEl.innerHTML = [
-            escapeHtmlText(`Catálogo oficial ${storeNameRef.current}.`),
-            'Explora cada detalle en 3D.',
-          ].join('<br />');
-        } else {
-          headEl.innerHTML = stepData.lines
-            .map((ln) => `<span class="ln">${escapeHtmlText(ln)}</span>`)
-            .join('');
-          capEl.innerHTML = stepData.caption.map(escapeHtmlText).join('<br />');
-        }
-      };
-
-      if (reducedMotion) {
-        applyText();
-        return;
-      }
-
-      const targets = [numEl, headEl, capEl];
-      targets.forEach((el) => {
-        el.getAnimations().forEach((a) => a.cancel());
-        el.animate(
-          [
-            { translate: '0 0', opacity: 1 },
-            { translate: '0 -10px', opacity: 0 },
-          ],
-          { duration: 240, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' },
-        );
-      });
-
-      window.setTimeout(() => {
-        applyText();
-        targets.forEach((el) => {
-          el.getAnimations().forEach((a) => a.cancel());
-          el.animate(
-            [
-              { translate: '0 14px', opacity: 0 },
-              { translate: '0 0', opacity: 1 },
-            ],
-            { duration: 460, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' },
-          );
-        });
-      }, 40);
-    },
-    [reducedMotion],
-  );
-
-  const commitRecipeChange = useCallback(
-    (newIdx: number, dir: number) => {
-      const items = storeItemsRef.current;
-      if (items.length === 0) return;
-      const safeIdx = modN(newIdx, items.length);
-      if (safeIdx === activeRecipeRef.current) return;
-
-      activeRecipeRef.current = safeIdx;
-      setActiveRecipe(safeIdx);
-
-      const item = items[safeIdx];
-      startColorReveal(item.color);
-      swapTitle(item.shortTitle, dir);
-      swapCounter(String(safeIdx + 1).padStart(2, '0'));
-
-      if (flipStateRef.current.step === 3 || flipStateRef.current.step === 2) {
-        softCrossfadeInsideText(flipStateRef.current.step, safeIdx);
-      }
-    },
-    [softCrossfadeInsideText, startColorReveal, swapCounter, swapTitle],
-  );
-
-  const goTo = useCallback(
-    (newTarget: number, customDur?: number) => {
-      const len = storeItemsRef.current.length;
-      if (len === 0) return;
-      const prevTarget = targetRef.current;
-      const dir = newTarget >= prevTarget ? 1 : -1;
-      targetRef.current = newTarget;
-      lastInteractionRef.current = performance.now();
-
-      const newIdx = modN(newTarget, len);
-      if (reducedMotion) {
-        posRef.current = newTarget;
-        slideTweenRef.current.active = false;
-        commitRecipeChange(newIdx, dir);
-        return;
-      }
-
-      const dist = Math.abs(newTarget - posRef.current);
-      const dur =
-        customDur ?? 650 + Math.max(0, Math.abs(newTarget - prevTarget) - 1) * 160;
-
-      if (dist < 0.001) {
-        posRef.current = newTarget;
-        slideTweenRef.current.active = false;
-        commitRecipeChange(newIdx, dir);
-        return;
-      }
-
-      slideTweenRef.current = {
-        active: true,
-        from: posRef.current,
-        to: newTarget,
-        start: performance.now(),
-        dur,
-        dir,
-        swapped: false,
-        isEntrance: false,
-      };
-    },
-    [commitRecipeChange, reducedMotion],
-  );
-
+  // Scroll-driven Marquee offset with passive listener
   useEffect(() => {
-    cartOpenRef.current = cartOpen;
-    if (!cartOpen) return;
+    let rafId = 0;
+    const updateMarquee = () => {
+      rafId = 0;
+      const el = marqueeRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const sectionTop = rect.top + window.scrollY;
+      const offset = (window.scrollY - sectionTop + window.innerHeight) * 0.3;
+      setMarqueeOffset(offset);
+    };
+
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateMarquee);
+      }
+    };
+
+    updateMarquee();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
+
+  // Escape closes modals/drawers
+  useEffect(() => {
+    if (!cartOpen && !contactOpen && !activeProject) return;
     const onEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setCartOpen(false);
+        setContactOpen(false);
+        setActiveProject(null);
       }
     };
     window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);
-  }, [cartOpen]);
+  }, [activeProject, cartOpen, contactOpen]);
+
+  const scrollToId = (id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  /* ================= SHOPIFY CART & CATALOG LOGIC ================= */
 
   const persistCart = useCallback((nextCart: ShopifyCart | null) => {
     setCart(nextCart);
@@ -760,203 +1326,16 @@ export default function App() {
     }
   }, []);
 
-  const triggerBagBump = useCallback(() => {
-    if (reducedMotion) return;
-    if (bagChipRef.current) {
-      bagChipRef.current.classList.remove('bump');
-      void bagChipRef.current.offsetWidth;
-      bagChipRef.current.classList.add('bump');
-    }
-    if (badgeRef.current) {
-      badgeRef.current.classList.remove('pop');
-      void badgeRef.current.offsetWidth;
-      badgeRef.current.classList.add('pop');
-    }
-  }, [reducedMotion]);
-
-  const addLinesToCart = useCallback(
-    async (lines: ShopifyCartLineInput[], key: string): Promise<boolean> => {
-      if (lines.length === 0) return false;
-      setCartMutating(true);
-      setAddingKey(key);
-      setCartError(null);
-      try {
-        // Carrito directo a Shopify (sin Express): en GitHub Pages no existe
-        // /api/shopify/cart/lines, así que la mutación va por Storefront API.
-        const nextCart = await addShopifyCartLinesDirect(cart?.id, lines);
-        persistCart(nextCart);
-        triggerBagBump();
-        return true;
-      } catch (err) {
-        const msg =
-          err instanceof Error ? err.message : 'No se pudo agregar el producto al carrito.';
-        setCartError(msg);
-        setCartOpen(true);
-        return false;
-      } finally {
-        setCartMutating(false);
-        setAddingKey(null);
-      }
-    },
-    [cart?.id, persistCart, triggerBagBump],
-  );
-
-  const removeCartLine = useCallback(
-    async (lineId: string) => {
-      if (!cart?.id) return;
-      setCartMutating(true);
-      setCartError(null);
-      try {
-        const nextCart = await removeShopifyCartLinesDirect(cart.id, [lineId]);
-        persistCart(nextCart);
-      } catch (err) {
-        if ((err as Error & { code?: string })?.code === 'CART_NOT_FOUND') {
-          persistCart(null);
-        }
-        setCartError(
-          err instanceof Error ? err.message : 'Error al eliminar el producto del carrito.',
-        );
-      } finally {
-        setCartMutating(false);
-      }
-    },
-    [cart?.id, persistCart],
-  );
-
-  const updateCartLineQuantity = useCallback(
-    async (lineId: string, nextQuantity: number) => {
-      if (!cart?.id) return;
-      const clamped = Math.max(0, Math.min(99, Math.trunc(nextQuantity)));
-      if (clamped === 0) {
-        await removeCartLine(lineId);
-        return;
-      }
-      setCartMutating(true);
-      setCartError(null);
-      try {
-        const nextCart = await updateShopifyCartLinesDirect(cart.id, [
-          { id: lineId, quantity: clamped },
-        ]);
-        persistCart(nextCart);
-      } catch (err) {
-        if ((err as Error & { code?: string })?.code === 'CART_NOT_FOUND') {
-          persistCart(null);
-        }
-        setCartError(
-          err instanceof Error ? err.message : 'Error al actualizar la cantidad.',
-        );
-      } finally {
-        setCartMutating(false);
-      }
-    },
-    [cart?.id, persistCart, removeCartLine],
-  );
-
-  const flyToCart = useCallback(
-    (sourceEls: (HTMLImageElement | null)[], onAllLanded: () => void) => {
-      const valid = sourceEls.filter((el): el is HTMLImageElement => el !== null);
-      if (reducedMotion || !bagChipRef.current || valid.length === 0) {
-        onAllLanded();
-        return;
-      }
-
-      const bagRect = bagChipRef.current.getBoundingClientRect();
-      const bagCx = bagRect.left + bagRect.width / 2;
-      const bagCy = bagRect.top + bagRect.height / 2;
-      let landed = 0;
-
-      valid.forEach((srcEl, idx) => {
-        const rect = srcEl.getBoundingClientRect();
-        const clone = document.createElement('img');
-        clone.className = 'fly-pack';
-        clone.src = srcEl.currentSrc || srcEl.src;
-        clone.alt = '';
-        clone.referrerPolicy = 'no-referrer';
-        clone.style.left = `${rect.left}px`;
-        clone.style.top = `${rect.top}px`;
-        clone.style.width = `${rect.width}px`;
-        clone.style.height = `${rect.height}px`;
-        clone.style.objectFit = 'contain';
-        clone.style.borderRadius = '12px';
-        clone.style.background = 'rgba(248, 242, 234, 0.96)';
-        clone.style.transformOrigin = 'center';
-        document.body.appendChild(clone);
-
-        const srcCx = rect.left + rect.width / 2;
-        const srcCy = rect.top + rect.height / 2;
-        const dx = bagCx - srcCx;
-        const dy = bagCy - srcCy;
-        const lift = Math.min(160, 0.35 * Math.abs(dy) + 60);
-        const k = Math.min(0.25, 30 / Math.max(1, rect.height));
-
-        const anim = clone.animate(
-          [
-            { transform: 'translate3d(0, 0, 0) scale(1) rotate(0deg)', opacity: 1 },
-            {
-              transform: `translate3d(${0.4 * dx}px, ${0.4 * dy - lift}px, 0) scale(${0.45 + k}) rotate(-10deg)`,
-              opacity: 1,
-              offset: 0.45,
-            },
-            {
-              transform: `translate3d(${dx}px, ${dy}px, 0) scale(${k}) rotate(-18deg)`,
-              opacity: 0.15,
-            },
-          ],
-          {
-            duration: 900,
-            delay: idx * 120,
-            easing: 'cubic-bezier(.5,0,.2,1)',
-            fill: 'forwards',
-          },
-        );
-
-        anim.onfinish = () => {
-          clone.remove();
-          if (bagChipRef.current) {
-            bagChipRef.current.classList.remove('bump');
-            void bagChipRef.current.offsetWidth;
-            bagChipRef.current.classList.add('bump');
-          }
-          landed += 1;
-          if (landed === valid.length) {
-            onAllLanded();
-          }
-        };
-      });
-    },
-    [reducedMotion],
-  );
-
-  const updateNavHighlight = useCallback((sectionKey: 'flavors' | 'inside' | 'shop' | 'range') => {
-    const link = navLinkRefs.current[sectionKey];
-    const hl = navHlRef.current;
-    if (!link || !hl) return;
-    hl.style.left = `${link.offsetLeft}px`;
-    hl.style.width = `${link.offsetWidth}px`;
-  }, []);
-
-  const pulseGlow = useCallback(() => {
-    const el = glowRef.current;
-    if (!el || reducedMotion) return;
-    el.classList.remove('pulse');
-    void el.offsetWidth;
-    el.classList.add('pulse');
-  }, [reducedMotion]);
-
-  useEffect(() => {
-    activeNavRef.current = activeNav;
-    updateNavHighlight(activeNav);
-  }, [activeNav, heroEntered, storeName, updateNavHighlight]);
-
-  // Fetch real catalog + store metadata direct from Shopify Storefront API.
-  // On GitHub Pages there is no Express backend, so /api/shopify/catalog
-  // does not exist; fetchShopifyCatalogDirect() calls Shopify from the
-  // browser instead and returns the same ShopifyCatalogResponse shape.
   const fetchShopifyCatalog = useCallback(async () => {
     setShopifyLoading(true);
     setShopifyError(null);
     try {
-      const data = await fetchShopifyCatalogDirect();
+      const { status, ok, data } = await apiRequestJson<
+        Partial<ShopifyCatalogResponse> & { error?: string }
+      >('/api/shopify/catalog', undefined, 3);
+      if (!ok) {
+        throw new Error(data?.error || `Error ${status} al consultar Shopify.`);
+      }
       const shop = data.shop ?? null;
       const products = Array.isArray(data.products) ? data.products : [];
       const collections = Array.isArray(data.collections) ? data.collections : [];
@@ -991,7 +1370,6 @@ export default function App() {
     void fetchShopifyCatalog();
   }, [fetchShopifyCatalog]);
 
-  // Restore persisted Shopify cart by cartId on mount
   useEffect(() => {
     let savedId = '';
     try {
@@ -1003,21 +1381,22 @@ export default function App() {
 
     let cancelled = false;
     setCartLoading(true);
-    // Carrito directo a Shopify (sin Express): en GitHub Pages no existe
-    // /api/shopify/cart, así que la consulta va por Storefront API.
-    fetchShopifyCartDirect(savedId)
-      .then((savedCart) => {
+    apiRequestJson<Partial<ShopifyCartResponse> & { error?: string }>(
+      `/api/shopify/cart?id=${encodeURIComponent(savedId)}`,
+      undefined,
+      3,
+    )
+      .then(({ status, ok, data }) => {
+        if (!ok) {
+          throw new Error(data?.error || `Error ${status} al recuperar el carrito.`);
+        }
         if (!cancelled) {
-          persistCart(savedCart);
+          persistCart(data.cart ?? null);
         }
       })
       .catch((err) => {
         if (!cancelled) {
-          if (
-            err instanceof Error &&
-            (/formato válido/i.test(err.message) ||
-              (err as Error & { code?: string })?.code === 'INVALID_CART_ID')
-          ) {
+          if (err instanceof Error && /formato válido/i.test(err.message)) {
             persistCart(null);
           }
           setCartError(
@@ -1034,878 +1413,128 @@ export default function App() {
     };
   }, [persistCart]);
 
-  // Sync page title & hero display when storeItems or active item updates
-  useEffect(() => {
-    if (shopifyShop?.name) {
-      document.title = `${shopifyShop.name} — Tienda Oficial`;
-    }
-    if (storeItems.length === 0) {
-      document.documentElement.style.setProperty('--flav', getRecipeColor(0));
-      if (titleRef.current) {
-        const heading = shopifyError ? 'ERROR DE CONEXIÓN' : storeName.toUpperCase();
-        titleRef.current.innerHTML = `<span class="title-live">${renderTitleHtml(heading)}</span>`;
-        syncTitleSize(heading);
-      }
-      return;
-    }
-
-    const safeIdx = modN(activeRecipeRef.current, storeItems.length);
-    activeRecipeRef.current = safeIdx;
-    setActiveRecipe(safeIdx);
-    const currentItem = storeItems[safeIdx];
-
-    document.documentElement.style.setProperty('--flav', currentItem.color);
-    if (titleRef.current) {
-      titleRef.current.innerHTML = `<span class="title-live">${renderTitleHtml(currentItem.shortTitle)}</span>`;
-      syncTitleSize(currentItem.shortTitle);
-    }
-    if (countRef.current) {
-      countRef.current.textContent = String(safeIdx + 1).padStart(2, '0');
-    }
-
-    // Create or update WebGL 3D engine with real Shopify items
-    const canvas = document.getElementById('gl') as HTMLCanvasElement | null;
-    if (!canvas) return;
-
-    if (engineRef.current) {
-      void engineRef.current.updateItems(storeItems);
-    } else if (!creatingEngineRef.current) {
-      creatingEngineRef.current = true;
-      createWoofle3DEngine(canvas, storeItems)
-        .then((engine) => {
-          creatingEngineRef.current = false;
-          engineRef.current = engine;
-        })
-        .catch(() => {
-          creatingEngineRef.current = false;
-        });
-    }
-  }, [shopifyError, shopifyShop, storeItems, storeName, syncTitleSize]);
-
-  // Hero entrance choreography
-  const enterHero = useCallback(() => {
-    if (enteredRef.current) return;
-    enteredRef.current = true;
-
-    document.body.classList.remove('locked');
-    setHeroEntered(true);
-    setIntroState('out');
-    window.setTimeout(() => setIntroState('hidden'), 360);
-
-    lastInteractionRef.current = performance.now();
-
-    if (reducedMotion) {
-      posRef.current = 0;
-      targetRef.current = 0;
-      return;
-    }
-
-    posRef.current = -2.6;
-    targetRef.current = 0;
-    slideTweenRef.current = {
-      active: true,
-      from: -2.6,
-      to: 0,
-      start: performance.now(),
-      dur: 1700,
-      dir: 1,
-      swapped: true,
-      isEntrance: true,
-    };
-
-    bitRefs.current.forEach((el, i) => {
-      if (!el) return;
-      el.animate([{ opacity: 0 }, { opacity: 0.6 }], {
-        duration: 900,
-        delay: 300 + 90 * i,
-        easing: 'ease-out',
-        fill: 'forwards',
-      });
-      const dx = (i % 2 === 0 ? 1 : -1) * (12 + (i % 3));
-      const dy = -(22 + 3 * i);
-      const drot = (i % 2 === 0 ? 1 : -1) * (10 + (i % 3));
-      el.animate(
-        [
-          { transform: 'translate3d(0, 0, 0) rotate(0deg)' },
-          { transform: `translate3d(${dx}px, ${dy}px, 0) rotate(${drot}deg)` },
-          { transform: 'translate3d(0, 0, 0) rotate(0deg)' },
-        ],
-        {
-          duration: 7000 + 900 * i,
-          delay: 300 + 90 * i,
-          easing: 'ease-in-out',
-          iterations: Infinity,
-          composite: 'add',
-        },
-      );
-    });
-  }, [reducedMotion]);
-
-  useEffect(() => {
-    if (reducedMotion) {
-      document.body.classList.remove('locked');
-      bitRefs.current.forEach((el) => {
-        if (el) el.style.opacity = '0.55';
-      });
-      return;
-    }
-
-    document.body.classList.add('locked');
-    const enterTimer = window.setTimeout(enterHero, 880);
-    return () => {
-      window.clearTimeout(enterTimer);
-    };
-  }, [enterHero, reducedMotion]);
-
-  // Shop & Range IntersectionObservers + Auto-fill 3-pack with real Shopify products
-  useEffect(() => {
-    if (reducedMotion) return;
-    const observers: IntersectionObserver[] = [];
-
-    if (shopRef.current) {
-      const obs = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((e) => e.isIntersecting)) {
-            setShopRevealed(true);
-            obs.disconnect();
-          }
-        },
-        { threshold: 0.14 },
-      );
-      obs.observe(shopRef.current);
-      observers.push(obs);
-    }
-
-    if (rangeRef.current && storeItems.length > 0) {
-      const obs = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((e) => e.isIntersecting)) {
-            setRangeRevealed(true);
-            if (!touchedPackRef.current) {
-              const base = activeRecipeRef.current;
-              const len = storeItems.length;
-              [0, 1, 2].forEach((slotIdx, step) => {
-                const t = window.setTimeout(() => {
-                  if (touchedPackRef.current) return;
-                  const idx = (base + slotIdx) % len;
-                  setSlots((prev) => {
-                    const next = [...prev];
-                    next[slotIdx] = idx;
-                    return next;
-                  });
-                  setGlowColor(hexWithAlpha(getRecipeColor(idx), 0.72));
-                  pulseGlow();
-                }, 250 + step * 160);
-                autoFillTimersRef.current.push(t);
-              });
-            }
-            obs.disconnect();
-          }
-        },
-        { threshold: 0.25 },
-      );
-      obs.observe(rangeRef.current);
-      observers.push(obs);
-    }
-
-    return () => {
-      observers.forEach((o) => o.disconnect());
-      autoFillTimersRef.current.forEach((t) => window.clearTimeout(t));
-    };
-  }, [pulseGlow, reducedMotion, storeItems.length]);
-
-  // Main 3D / Smooth Scroll / Scroll-choreography rAF loop
-  useEffect(() => {
-    const canvas = document.getElementById('gl') as HTMLCanvasElement | null;
-    if (!canvas) return;
-
-    let rafId = 0;
-    let smoothActive = false;
-    let scrollCurrent = window.scrollY;
-    let scrollTarget = window.scrollY;
-    const isCoarsePointer = () => window.matchMedia('(pointer: coarse)').matches;
-
-    const onWheel = (e: WheelEvent) => {
-      if (reducedMotion || document.body.classList.contains('locked') || cartOpenRef.current) return;
-      if (isCoarsePointer() || e.ctrlKey) return;
-      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-
-      e.preventDefault();
-      let dy = e.deltaY;
-      if (e.deltaMode === 1) dy *= 33;
-      else if (e.deltaMode === 2) dy *= window.innerHeight;
-
-      if (!smoothActive) {
-        scrollCurrent = window.scrollY;
-        scrollTarget = window.scrollY;
-        smoothActive = true;
-      }
-      const maxScroll = Math.max(
-        0,
-        document.documentElement.scrollHeight - window.innerHeight,
-      );
-      scrollTarget = clamp(scrollTarget + dy, 0, maxScroll);
-    };
-
-    const stopSmoothScroll = () => {
-      smoothActive = false;
-      scrollCurrent = window.scrollY;
-      scrollTarget = window.scrollY;
-    };
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      stopSmoothScroll();
-      if (document.body.classList.contains('locked')) return;
-      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-      const flavors = flavorsRef.current;
-      if (!flavors) return;
-      const rect = flavors.getBoundingClientRect();
-      const visibleRatio =
-        clamp(
-          Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0),
-          0,
-          rect.height,
-        ) / Math.max(1, rect.height);
-      if (visibleRatio < 0.5) return;
-      e.preventDefault();
-      goTo(targetRef.current + (e.key === 'ArrowRight' ? 1 : -1));
-    };
-
-    const onResize = () => {
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      if (engineRef.current) {
-        engineRef.current.resize(vw, vh);
-      } else {
-        canvas.style.height = `${vh}px`;
-      }
-      const items = storeItemsRef.current;
-      const active = items[activeRecipeRef.current];
-      syncTitleSize(active ? active.shortTitle : storeNameRef.current);
-      updateNavHighlight(activeNavRef.current);
-    };
-
-    window.addEventListener('wheel', onWheel, { passive: false });
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('pointerdown', stopSmoothScroll, { passive: true });
-    window.addEventListener('resize', onResize);
-
-    document.fonts?.ready.then(() => {
-      const active = storeItemsRef.current[activeRecipeRef.current];
-      syncTitleSize(active ? active.shortTitle : storeNameRef.current);
-      updateNavHighlight(activeNavRef.current);
-    });
-
-    let prevTime = performance.now();
-
-    const frame = (now: number) => {
-      const dt = Math.min(64, Math.max(1, now - prevTime));
-      prevTime = now;
-
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const items = storeItemsRef.current;
-
-      // 1. Smooth scroll step
-      if (smoothActive) {
-        scrollCurrent += (scrollTarget - scrollCurrent) * (1 - Math.exp(-dt / 120));
-        window.scrollTo(0, scrollCurrent);
-        if (Math.abs(scrollTarget - scrollCurrent) < 0.5) {
-          window.scrollTo(0, scrollTarget);
-          smoothActive = false;
-        }
-      }
-
-      // 2. Slide tween step
-      const st = slideTweenRef.current;
-      if (st.active && items.length > 0) {
-        const rawT = clamp((now - st.start) / Math.max(1, st.dur), 0, 1);
-        const eased = st.isEntrance ? entranceCurve(rawT) : glideCurve(rawT);
-        posRef.current = lerp(st.from, st.to, eased);
-
-        if (!st.swapped && rawT >= 0.12) {
-          st.swapped = true;
-          commitRecipeChange(modN(st.to, items.length), st.dir);
-        }
-
-        if (rawT >= 1) {
-          posRef.current = st.to;
-          st.active = false;
-          if (!st.swapped) {
-            st.swapped = true;
-            commitRecipeChange(modN(st.to, items.length), st.dir);
-          }
-        }
-      }
-
-      // 3. Color circle reveal
-      const rev = revealAnimRef.current;
-      if (rev.active && revealRef.current) {
-        const t = clamp((now - rev.start) / rev.dur, 0, 1);
-        const r = rev.R * glideCurve(t);
-        const f = Math.max(60, 0.35 * r);
-        const mask = `radial-gradient(circle at ${rev.cx}px ${rev.cy}px, #000 ${Math.max(0, r - f)}px, transparent ${r}px)`;
-        revealRef.current.style.maskImage = mask;
-        revealRef.current.style.webkitMaskImage = mask;
-
-        if (t >= 1) {
-          rev.active = false;
-          document.documentElement.style.setProperty('--flav', rev.color);
-          revealRef.current.style.setProperty('--rv', 'transparent');
-          revealRef.current.style.maskImage = '';
-          revealRef.current.style.webkitMaskImage = '';
-        }
-      }
-
-      // 4. Autoplay check
-      if (
-        autoplayRef.current &&
-        enteredRef.current &&
-        !draggingRef.current &&
-        !st.active &&
-        !document.hidden &&
-        flavorsRef.current &&
-        items.length > 1
-      ) {
-        const fRect = flavorsRef.current.getBoundingClientRect();
-        const visH = clamp(
-          Math.min(fRect.bottom, vh) - Math.max(fRect.top, 0),
-          0,
-          fRect.height,
-        );
-        if (visH / Math.max(1, fRect.height) >= 0.6) {
-          if (now - lastInteractionRef.current >= 3200) {
-            goTo(targetRef.current + 1);
-          }
-        }
-      }
-
-      // 5. Measure section rects & update nav state
-      const flavorsEl = flavorsRef.current;
-      const insideEl = insideRef.current;
-      const shopEl = shopRef.current;
-      const rangeEl = rangeRef.current;
-
-      const flavorsRect = flavorsEl?.getBoundingClientRect();
-      const insideRect = insideEl?.getBoundingClientRect();
-      const shopRect = shopEl?.getBoundingClientRect();
-      const rangeRect = rangeEl?.getBoundingClientRect();
-
-      let currentSec: 'flavors' | 'inside' | 'shop' | 'range' = 'flavors';
-      if (insideRect && insideRect.top <= vh * 0.35) currentSec = 'inside';
-      if (shopRect && shopRect.top <= vh * 0.35) currentSec = 'shop';
-      if (rangeRect && rangeRect.top <= vh * 0.35) currentSec = 'range';
-      setActiveNav((prev) => (prev === currentSec ? prev : currentSec));
-
-      let nextTheme: 'default' | 'light' | 'dark' = 'default';
-      if (rangeRect && rangeRect.top <= 47) nextTheme = 'dark';
-      else if (shopRect && shopRect.top <= 47 && shopRect.bottom > 47) nextTheme = 'light';
-      setNavTheme((prev) => (prev === nextTheme ? prev : nextTheme));
-
-      // 6. Section 2 pinned scaling, flips & storm
-      let p1 = 0;
-      let p3 = 0;
-      let stormQ = 0;
-
-      if (insideRect && insideEl) {
-        const kScale =
-          vw < 820 ? Math.min(vw / 390, vh / 780) : Math.min(vw / 1440, vh / 900);
-        if (insideBackStageRef.current) {
-          insideBackStageRef.current.style.setProperty('--k', `${kScale}`);
-        }
-        if (insideFrontStageRef.current) {
-          insideFrontStageRef.current.style.setProperty('--k', `${kScale}`);
-        }
-
-        const pinY =
-          insideRect.top > 0
-            ? insideRect.top
-            : insideRect.bottom < vh
-              ? insideRect.bottom - vh
-              : 0;
-        const intersects = insideRect.bottom > 0 && insideRect.top < vh;
-
-        if (insideFrontRef.current) {
-          insideFrontRef.current.style.transform = `translateY(${pinY}px)`;
-          insideFrontRef.current.style.visibility = intersects ? 'visible' : 'hidden';
-        }
-
-        const totalPin = Math.max(1, insideEl.offsetHeight - vh);
-        const p = clamp(-insideRect.top / totalPin, 0, 1);
-        const step = Math.floor(Math.min(p, 0.759) / 0.19);
-        stormQ = clamp((p - 0.76) / 0.24, 0, 1);
-
-        const fs = flipStateRef.current;
-        fs.stormQ = stormQ;
-
-        if (step !== fs.step) {
-          const targetAngle = INSIDE_STATIC_STEPS[step].angle;
-          fs.step = step;
-          setInsideStep(step);
-
-          if (reducedMotion) {
-            fs.currentAngle = targetAngle;
-            fs.active = false;
-            softCrossfadeInsideText(step, activeRecipeRef.current);
-            lastDisplayStepRef.current = step;
-          } else {
-            const halfTurns = clamp(Math.abs(targetAngle - fs.currentAngle) / 180, 0.4, 2);
-            const dur = 720 * halfTurns;
-            fs.fromAngle = fs.currentAngle;
-            fs.toAngle = targetAngle;
-            fs.start = now;
-            fs.dur = dur;
-            fs.active = true;
-            fs.textSwapped = false;
-          }
-        }
-
-        if (fs.active) {
-          const t = clamp((now - fs.start) / Math.max(1, fs.dur), 0, 1);
-          fs.currentAngle = lerp(fs.fromAngle, fs.toAngle, easeInOutSine(t));
-
-          const triggerMs = 0.38 * Math.min(fs.dur, 720);
-          if (!fs.textSwapped && now - fs.start >= triggerMs) {
-            fs.textSwapped = true;
-            if (lastDisplayStepRef.current !== fs.step) {
-              lastDisplayStepRef.current = fs.step;
-              softCrossfadeInsideText(fs.step, activeRecipeRef.current);
-            }
-          }
-
-          if (t >= 1) {
-            fs.currentAngle = fs.toAngle;
-            fs.active = false;
-            if (!fs.textSwapped) {
-              fs.textSwapped = true;
-              lastDisplayStepRef.current = fs.step;
-              softCrossfadeInsideText(fs.step, activeRecipeRef.current);
-            }
-          }
-        }
-
-        const frontFade = 1 - clamp(4 * stormQ, 0, 1);
-        if (insideFrontStageRef.current) {
-          insideFrontStageRef.current.style.opacity = `${frontFade}`;
-        }
-        if (insideNumRef.current) {
-          insideNumRef.current.style.opacity = `${frontFade}`;
-        }
-        if (insideDarkRef.current) {
-          insideDarkRef.current.style.opacity = `${clamp(3.5 * stormQ, 0, 1) * 0.42}`;
-        }
-
-        // Storm 20 real Shopify product gallery pieces
-        const baseSize = 0.088 * Math.min(vw, vh);
-        const R = 0.55 * Math.hypot(vw, vh);
-        const activePool =
-          galleryPoolsRef.current[activeRecipeRef.current] ?? [];
-
-        for (let i = 0; i < stormPieces.length; i++) {
-          const el = stormBitRefs.current[i];
-          if (!el) continue;
-          if (stormQ <= 0 || stormQ >= 1 || reducedMotion || activePool.length === 0) {
-            el.style.opacity = '0';
-            continue;
-          }
-          const piece = stormPieces[i];
-          const s = clamp((stormQ - 0.45 * piece.phase) / 0.55, 0, 1);
-          if (s <= 0 || s >= 1) {
-            el.style.opacity = '0';
-            continue;
-          }
-
-          const imgUrl = activePool[i % activePool.length];
-          if (el.dataset.imgUrl !== imgUrl) {
-            el.dataset.imgUrl = imgUrl;
-            el.style.backgroundImage = `url("${imgUrl}")`;
-          }
-
-          const w = baseSize;
-          const h = baseSize;
-          const radius = (0.06 + Math.pow(s, 1.5) * 0.95) * R;
-          const px = vw / 2 + Math.cos(piece.angle) * radius;
-          const py = vh / 2 + Math.sin(piece.angle) * radius * 0.8;
-          const sc = (0.2 + 1.55 * s) * piece.sizeFactor;
-          const rot = piece.spin * s;
-          const op =
-            Math.sin(Math.PI * s) *
-            clamp(5 * stormQ, 0, 1) *
-            clamp(6 * (1 - stormQ), 0, 1);
-
-          el.style.width = `${w}px`;
-          el.style.height = `${h}px`;
-          el.style.transform = `translate3d(${px - w / 2}px, ${py - h / 2}px, 0) rotate(${rot}deg) scale(${sc})`;
-          el.style.opacity = `${op}`;
-        }
-
-        p1 = clamp(1 - insideRect.top / vh, 0, 1);
-      }
-
-      if (shopRect) {
-        p3 = clamp((vh - shopRect.top) / (0.7 * vh), 0, 1);
-      }
-
-      if (vw < 820 && p3 > 0 && !phoneCenteredShopRef.current && cardsRef.current) {
-        phoneCenteredShopRef.current = true;
-        const liveCard = cardRefs.current[activeRecipeRef.current];
-        if (liveCard) {
-          const strip = cardsRef.current;
-          const targetLeft =
-            liveCard.offsetLeft - (strip.clientWidth - liveCard.clientWidth) / 2;
-          strip.scrollTo({
-            left: Math.max(0, targetLeft),
-            behavior: reducedMotion ? 'auto' : 'smooth',
-          });
-        }
-      }
-
-      // 7. Render 3D scene (Hero Pool + Traveller)
-      const engine = engineRef.current;
-      if (engine && items.length > 0) {
-        const heroH = flavorsRect ? flavorsRect.height : vh;
-        const { u, cx, cy, xSpread } = computeHeroParams(vw, heroH);
-        const heroCenterY = flavorsRect ? flavorsRect.top + cy : cy;
-        const pos = posRef.current;
-        const jT = Math.round(targetRef.current);
-        const startJ = Math.floor(pos) - 5;
-        const otherHeroFade = 1 - clamp(1.6 * p1, 0, 1);
-
-        for (let idx = 0; idx < 11; idx++) {
-          const j = startJ + idx;
-          const unit = engine.pool[idx];
-          if (j === jT || otherHeroFade <= 0.01) {
-            unit.group.visible = false;
-            unit.shadowMesh.visible = false;
-            continue;
-          }
-          const slotState = evalArcSlot(
-            j - pos,
-            cx,
-            heroCenterY,
-            u,
-            xSpread,
-            now,
-            j,
-            reducedMotion,
-          );
-          slotState.op *= otherHeroFade;
-          engine.placePack(unit, slotState, modN(j, items.length), j, vw, vh);
-        }
-
-        const stateA = evalArcSlot(
-          jT - pos,
-          cx,
-          heroCenterY,
-          u,
-          xSpread,
-          now,
-          jT,
-          reducedMotion,
-        );
-
-        let travellerState = stateA;
-
-        if (p1 > 0 && inBarRef.current) {
-          const barRect = inBarRef.current.getBoundingClientRect();
-          const bobY = reducedMotion ? 0 : Math.sin((now / 2600) * Math.PI * 2) * 6;
-          const stateB: PackScreenState = {
-            x: barRect.left + barRect.width / 2,
-            y: barRect.top + barRect.height / 2 + bobY,
-            h: barRect.height,
-            rz: 14,
-            ry:
-              flipStateRef.current.currentAngle +
-              (reducedMotion ? 0 : 720 * stormQ),
-            rx: 0,
-            z: 0,
-            op: 1,
-            sx: 1,
-            sy: 1,
-            shadow: 1,
-          };
-
-          travellerState = lerpPackState(travellerState, stateB, easeInOutQuad(p1));
-
-          if (p3 > 0) {
-            travellerState = {
-              ...travellerState,
-              op: 1 - easeInOutQuad(p3),
-            };
-          }
-        }
-
-        engine.placePack(
-          engine.traveller,
-          travellerState,
-          activeRecipeRef.current,
-          jT,
-          vw,
-          vh,
-        );
-        engine.render();
-      }
-
-      rafId = window.requestAnimationFrame(frame);
-    };
-
-    rafId = window.requestAnimationFrame(frame);
-
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener('wheel', onWheel);
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('pointerdown', stopSmoothScroll);
-      window.removeEventListener('resize', onResize);
-      if (engineRef.current) {
-        engineRef.current.dispose();
-        engineRef.current = null;
-      }
-    };
-  }, [
-    commitRecipeChange,
-    goTo,
-    reducedMotion,
-    softCrossfadeInsideText,
-    stormPieces,
-    syncTitleSize,
-    updateNavHighlight,
-  ]);
-
-  // Pointer drag & click raycast on hero .arc
-  const dragMetaRef = useRef({
-    down: false,
-    pointerId: -1,
-    downX: 0,
-    pos0: 0,
-    lastX: 0,
-    lastT: 0,
-    vel: 0,
-  });
-
-  const handleArcPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (document.body.classList.contains('locked')) return;
-    if (storeItemsRef.current.length === 0) return;
-    lastInteractionRef.current = performance.now();
-    dragMetaRef.current = {
-      down: true,
-      pointerId: e.pointerId,
-      downX: e.clientX,
-      pos0: posRef.current,
-      lastX: e.clientX,
-      lastT: performance.now(),
-      vel: 0,
-    };
-    draggingRef.current = false;
-  };
-
-  const handleArcPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const dm = dragMetaRef.current;
-    const vw = window.innerWidth;
-    const heroH = flavorsRef.current?.offsetHeight || window.innerHeight;
-    const { u, xSpread } = computeHeroParams(vw, heroH);
-
-    if (!dm.down) {
-      if (e.pointerType === 'mouse' && engineRef.current && arcRef.current) {
-        const hitJ = engineRef.current.raycastHero(
-          e.clientX,
-          e.clientY,
-          vw,
-          window.innerHeight,
-        );
-        arcRef.current.style.cursor = hitJ !== null ? 'pointer' : 'grab';
-      }
-      return;
-    }
-
-    lastInteractionRef.current = performance.now();
-    const dx = e.clientX - dm.downX;
-
-    if (!draggingRef.current && Math.abs(dx) > 6) {
-      draggingRef.current = true;
-      slideTweenRef.current.active = false;
-      document.body.classList.add('dragging');
+  const addLinesToCart = useCallback(
+    async (lines: ShopifyCartLineInput[], key: string): Promise<boolean> => {
+      if (lines.length === 0) return false;
+      setCartMutating(true);
+      setAddingKey(key);
+      setCartError(null);
       try {
-        e.currentTarget.setPointerCapture(dm.pointerId);
-      } catch {
-        // ignore
-      }
-    }
-
-    if (draggingRef.current) {
-      const slotPx = Math.max(1, 245 * u * xSpread);
-      const newPos = dm.pos0 - dx / slotPx;
-      const now = performance.now();
-      const dt = Math.max(1, now - dm.lastT);
-      const sampleV = (newPos - posRef.current) / dt;
-      dm.vel = dm.vel * 0.6 + sampleV * 0.4;
-      posRef.current = newPos;
-      dm.lastX = e.clientX;
-      dm.lastT = now;
-    }
-  };
-
-  const finishArcPointer = (e: React.PointerEvent<HTMLDivElement>, isCancel: boolean) => {
-    const dm = dragMetaRef.current;
-    if (!dm.down) return;
-    dm.down = false;
-    lastInteractionRef.current = performance.now();
-
-    const len = storeItemsRef.current.length;
-    if (len === 0) {
-      draggingRef.current = false;
-      document.body.classList.remove('dragging');
-      return;
-    }
-
-    if (draggingRef.current) {
-      draggingRef.current = false;
-      document.body.classList.remove('dragging');
-      try {
-        if (e.currentTarget.hasPointerCapture(dm.pointerId)) {
-          e.currentTarget.releasePointerCapture(dm.pointerId);
+        const { ok, data } = await apiRequestJson<Partial<ShopifyCartResponse> & { error?: string }>(
+          '/api/shopify/cart/lines',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              cartId: cart?.id,
+              lines,
+            }),
+          },
+          1,
+        );
+        if (!ok || !data.cart) {
+          throw new Error(data?.error || 'No se pudo agregar el producto al carrito.');
         }
-      } catch {
-        // ignore
+        persistCart(data.cart);
+        return true;
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : 'No se pudo agregar el producto al carrito.';
+        setCartError(msg);
+        setCartOpen(true);
+        return false;
+      } finally {
+        setCartMutating(false);
+        setAddingKey(null);
       }
+    },
+    [cart?.id, persistCart],
+  );
 
-      if (isCancel && Math.abs(posRef.current - Math.round(posRef.current)) <= 0.02) {
-        const snapped = Math.round(posRef.current);
-        posRef.current = snapped;
-        targetRef.current = snapped;
-        commitRecipeChange(modN(snapped, len), snapped >= targetRef.current ? 1 : -1);
+  const removeCartLine = useCallback(
+    async (lineId: string) => {
+      if (!cart?.id) return;
+      setCartMutating(true);
+      setCartError(null);
+      try {
+        const { status, ok, data } = await apiRequestJson<
+          Partial<ShopifyCartResponse> & { error?: string }
+        >(
+          '/api/shopify/cart/lines',
+          {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              cartId: cart.id,
+              lineIds: [lineId],
+            }),
+          },
+          1,
+        );
+        if (!ok || !data.cart) {
+          if (status === 404) {
+            persistCart(null);
+          }
+          throw new Error(data?.error || 'No se pudo eliminar el producto del carrito.');
+        }
+        persistCart(data.cart);
+      } catch (err) {
+        setCartError(
+          err instanceof Error ? err.message : 'Error al eliminar el producto del carrito.',
+        );
+      } finally {
+        setCartMutating(false);
+      }
+    },
+    [cart?.id, persistCart],
+  );
+
+  const updateCartLineQuantity = useCallback(
+    async (lineId: string, nextQuantity: number) => {
+      if (!cart?.id) return;
+      const clamped = Math.max(0, Math.min(99, Math.trunc(nextQuantity)));
+      if (clamped === 0) {
+        await removeCartLine(lineId);
         return;
       }
-
-      const to = Math.round(posRef.current + clamp(dm.vel * 220, -2, 2));
-      const dur = Math.max(380, 650 * Math.min(1, Math.abs(to - posRef.current) + 0.35));
-      goTo(to, dur);
-      return;
-    }
-
-    if (!isCancel && engineRef.current) {
-      const hitJ = engineRef.current.raycastHero(
-        e.clientX,
-        e.clientY,
-        window.innerWidth,
-        window.innerHeight,
-      );
-      if (hitJ !== null) {
-        const k = hitJ - targetRef.current;
-        if (k !== 0) {
-          goTo(targetRef.current + k);
+      setCartMutating(true);
+      setCartError(null);
+      try {
+        const { status, ok, data } = await apiRequestJson<
+          Partial<ShopifyCartResponse> & { error?: string }
+        >(
+          '/api/shopify/cart/lines',
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              cartId: cart.id,
+              lines: [{ id: lineId, quantity: clamped }],
+            }),
+          },
+          1,
+        );
+        if (!ok || !data.cart) {
+          if (status === 404) {
+            persistCart(null);
+          }
+          throw new Error(data?.error || 'No se pudo actualizar la cantidad.');
         }
+        persistCart(data.cart);
+      } catch (err) {
+        setCartError(
+          err instanceof Error ? err.message : 'Error al actualizar la cantidad.',
+        );
+      } finally {
+        setCartMutating(false);
       }
-    }
-  };
+    },
+    [cart?.id, persistCart, removeCartLine],
+  );
 
-  const scrollToSection = (id: string) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const top = el.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top, behavior: reducedMotion ? 'auto' : 'smooth' });
-  };
-
-  const scrollToInsideStep = (stepIdx: number) => {
-    const el = insideRef.current;
-    if (!el) return;
-    const total = Math.max(1, el.offsetHeight - window.innerHeight);
-    const pTarget = (stepIdx + 0.5) * 0.19;
-    const top = el.getBoundingClientRect().top + window.scrollY + pTarget * total;
-    window.scrollTo({ top, behavior: reducedMotion ? 'auto' : 'smooth' });
-  };
-
-  const focusProductInHero = (productId: string) => {
-    const idx = storeItems.findIndex((it) => it.id === productId);
-    if (idx !== -1 && storeItems.length > 0) {
-      const currentMod = modN(targetRef.current, storeItems.length);
-      let delta = idx - currentMod;
-      if (delta > storeItems.length / 2) delta -= storeItems.length;
-      if (delta < -storeItems.length / 2) delta += storeItems.length;
-      goTo(targetRef.current + delta);
-    }
-    scrollToSection('flavors');
-  };
-
-  // Card hover tilt & click poke
-  const handleCardMove = (idx: number, e: React.PointerEvent<HTMLDivElement>) => {
-    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-    const card = cardRefs.current[idx];
-    if (!card) return;
-    const rect = card.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
-    const y = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
-    cardTiltRef.current[idx] = { x, y };
-    card.style.transform = `translateY(-8px) rotateX(${(-y * 12).toFixed(2)}deg) rotateY(${(x * 12).toFixed(2)}deg)`;
-    card.style.boxShadow = '0 24px 40px -18px rgba(40,30,20,.35)';
-  };
-
-  const handleCardLeave = (idx: number) => {
-    cardTiltRef.current[idx] = { x: 0, y: 0 };
-    const card = cardRefs.current[idx];
-    if (!card) return;
-    card.style.transform = '';
-    card.style.boxShadow = '';
-  };
-
-  const handleCardPoke = (idx: number) => {
-    const pkEl = cardPkRefs.current[idx];
-    if (!pkEl || reducedMotion) return;
-    pkEl.animate(
-      [
-        { transform: 'translateZ(30px) scale(1, 1)' },
-        { transform: 'translateZ(30px) scale(1.06, 0.93)', offset: 0.3 },
-        { transform: 'translateZ(30px) scale(0.97, 1.04)', offset: 0.6 },
-        { transform: 'translateZ(30px) scale(1, 1)' },
-      ],
-      { duration: 500, easing: 'ease-out' },
-    );
-  };
-
-  // Range 3-pack builder actions
-  const builderProducts = useMemo(() => shopifyProducts.slice(0, 6), [shopifyProducts]);
-
-  const handlePickThumb = (prodIdx: number) => {
-    touchedPackRef.current = true;
-    const emptyIdx = slots.findIndex((s) => s === null);
-    if (emptyIdx === -1) return;
-    const next = [...slots];
-    next[emptyIdx] = prodIdx;
-    setSlots(next);
-    setGlowColor(hexWithAlpha(getRecipeColor(prodIdx), 0.72));
-    pulseGlow();
-  };
-
-  const handleRemoveSlot = (slotIdx: number) => {
-    touchedPackRef.current = true;
-    const next = [...slots];
-    next[slotIdx] = null;
-    setSlots(next);
-    pulseGlow();
-  };
-
-  const filledCount = slots.filter((s) => s !== null).length;
-
-  const comboTotal = useMemo(() => {
-    let sum = 0;
-    let currency = 'PEN';
-    for (const slotIdx of slots) {
-      if (slotIdx === null) continue;
-      const p = builderProducts[slotIdx];
-      if (!p) continue;
-      const price = p.variants[0]?.price ?? p.priceRange.minVariantPrice;
-      currency = price.currencyCode || currency;
-      const val = Number(price.amount);
-      if (!Number.isNaN(val)) sum += val;
-    }
-    return { sum, currency };
-  }, [builderProducts, slots]);
-
-  const handleAddCardProduct = async (
+  const handleAddProductToCart = async (
     product: ShopifyProduct,
     variant: ShopifyVariant | null,
-    cardIdx: number,
   ) => {
     if (cartMutating) return;
     if (!variant || !variant.availableForSale) {
@@ -1913,452 +1542,444 @@ export default function App() {
       setCartOpen(true);
       return;
     }
-
-    const cardImg = cardPkRefs.current[cardIdx]?.querySelector('img') as HTMLImageElement | null;
     const ok = await addLinesToCart([{ merchandiseId: variant.id, quantity: 1 }], product.id);
     if (ok) {
-      if (cardImg) {
-        flyToCart([cardImg], () => setCartOpen(true));
-      } else {
-        setCartOpen(true);
-      }
+      setCartOpen(true);
     }
   };
 
-  const handleBuy3Pack = async () => {
-    if (filledCount < 3 || buyAdded || cartMutating) return;
-    touchedPackRef.current = true;
-
-    const aggregated = new Map<string, number>();
-    for (const slotProdIdx of slots) {
-      if (slotProdIdx === null) continue;
-      const product = builderProducts[slotProdIdx];
-      if (!product) continue;
-      const preferred =
-        product.variants.find((v) => v.id === selectedVariants[product.id]) ??
-        product.variants.find((v) => v.availableForSale) ??
-        product.variants[0] ??
-        null;
-      if (!preferred || !preferred.availableForSale) {
-        setCartError(
-          `El producto "${product.title}" está agotado y no puede agregarse al combo.`,
-        );
-        setCartOpen(true);
-        return;
-      }
-      aggregated.set(preferred.id, (aggregated.get(preferred.id) ?? 0) + 1);
-    }
-
-    const lines: ShopifyCartLineInput[] = Array.from(aggregated.entries()).map(
-      ([merchandiseId, quantity]) => ({ merchandiseId, quantity }),
-    );
-    if (lines.length === 0) return;
-
-    const sourceEls = [0, 1, 2].map((i) => slotPkRefs.current[i]);
-    const ok = await addLinesToCart(lines, 'combo-3pack');
-    if (ok) {
-      flyToCart(sourceEls, () => setCartOpen(true));
-      setSlots([null, null, null]);
-      setBuyAdded(true);
-      window.setTimeout(() => setBuyAdded(false), 1600);
-    }
-  };
-
-  const activeGallery = galleryPools[activeRecipe] ?? [];
+  const visibleProducts = useMemo(() => {
+    if (selectedCollection === 'all') return shopifyProducts;
+    return shopifyProducts.filter((p) => p.collectionHandles.includes(selectedCollection));
+  }, [selectedCollection, shopifyProducts]);
 
   return (
-    <>
-      {/* INTRO */}
-      {introState !== 'hidden' && (
-        <div
-          id="intro"
-          className={introState === 'cream' ? 'cream' : 'out'}
-          aria-hidden={introState === 'out'}
-        >
-          <div id="stamp">
-            <PandaPopMark className="mark" />
-            <span className="word">{storeName.toUpperCase()}</span>
-          </div>
-          <button id="skip" type="button" onClick={enterHero}>
-            Saltar intro
-          </button>
-        </div>
-      )}
-
-      {/* NAV */}
-      <header
-        id="nav"
-        className={[
-          heroEntered ? 'in' : '',
-          navTheme === 'light' ? 'light' : navTheme === 'dark' ? 'dark' : '',
-        ]
-          .filter(Boolean)
-          .join(' ')}
-      >
-        <a
-          href="#flavors"
-          className="brand"
-          onClick={(e) => {
-            e.preventDefault();
-            scrollToSection('flavors');
-          }}
-        >
-          <PandaPopMark />
-          <span className="brand-word">{storeName.toUpperCase()}</span>
-        </a>
-
-        <nav className="nav-pill" ref={navPillRef} aria-label="Navegación principal">
-          <div className="nav-hl" ref={navHlRef} />
-          {(
-            [
-              ['flavors', 'Productos'],
-              ['inside', 'Detalles'],
-              ['shop', 'Catálogo'],
-              ['range', 'Combo x3'],
-            ] as const
-          ).map(([id, label]) => (
+    <div className="vesper-main">
+      {/* 1. HERO SECTION */}
+      <section className="h-screen flex flex-col justify-between relative overflow-hidden">
+        {/* Navbar */}
+        <FadeIn delay={0} y={-20} className="relative z-20">
+          <nav
+            aria-label="Primary navigation"
+            className="px-6 md:px-10 pt-6 md:pt-8 pb-3 flex justify-between items-center text-[#202B3C] font-medium uppercase tracking-[0.14em] text-xs sm:text-sm md:text-base lg:text-lg border-b border-[#202B3C]/8"
+          >
             <a
-              key={id}
-              ref={(el) => {
-                navLinkRefs.current[id] = el;
-              }}
-              href={`#${id}`}
-              className={`nav-link${activeNav === id ? ' active' : ''}`}
+              href="#about"
               onClick={(e) => {
                 e.preventDefault();
-                scrollToSection(id);
+                scrollToId('about');
               }}
+              className="hover:text-[#2563EB] transition-colors duration-200"
             >
-              {label}
+              About
             </a>
-          ))}
-        </nav>
+            <a
+              href="#services"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToId('services');
+              }}
+              className="hover:text-[#2563EB] transition-colors duration-200"
+            >
+              Price
+            </a>
+            <a
+              href="#projects"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToId('projects');
+              }}
+              className="hover:text-[#2563EB] transition-colors duration-200"
+            >
+              Projects
+            </a>
+            <a
+              href="#contact"
+              onClick={(e) => {
+                e.preventDefault();
+                setContactOpen(true);
+              }}
+              className="hover:text-[#2563EB] transition-colors duration-200"
+            >
+              Contact
+            </a>
+          </nav>
+        </FadeIn>
 
-        <div className="nav-right">
-          <button
-            type="button"
-            className="chip chip-off"
-            onClick={() => scrollToSection('range')}
-          >
-            PACK X3
-          </button>
-          <button
-            ref={bagChipRef}
-            type="button"
-            className="chip chip-bag"
-            aria-label={`Abrir carrito, ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}`}
-            aria-expanded={cartOpen}
-            aria-controls="cart-drawer"
-            onClick={() => setCartOpen(true)}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <path d="M16 10a4 4 0 0 1-8 0" />
-            </svg>
-            {cartCount > 0 && (
-              <span ref={badgeRef} className="bag-badge">
-                {cartCount}
-              </span>
-            )}
-          </button>
-          <a
-            href="#shop"
-            className="chip-dibs"
-            onClick={(e) => {
-              e.preventDefault();
-              scrollToSection('shop');
+        {/* Massive Hero Heading */}
+        <div className="overflow-hidden px-4 sm:px-6 md:px-10 mt-6 sm:mt-4 md:-mt-2 relative z-0">
+          <FadeIn delay={0.15} y={40}>
+            <h1 className="font-black uppercase tracking-[-0.03em] leading-[0.86] whitespace-nowrap w-full text-center text-[13.5vw] sm:text-[14vw] md:text-[14.5vw] lg:text-[15.2vw] text-[#2563EB] select-none">
+              Gidy Store
+            </h1>
+          </FadeIn>
+        </div>
+
+        {/* Floating Shopify Products in Square Liquid Glass Cards (behind puppy) */}
+        <FloatingLiquidGlassProducts
+          products={shopifyProducts}
+          onSelectProduct={(product) => {
+            setSelectedCollection('all');
+            window.setTimeout(() => {
+              const safeDomId = `shop-product-${product.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+              const target =
+                document.getElementById(safeDomId) ?? document.getElementById('shop');
+              target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 60);
+          }}
+        />
+
+        {/* Hero Portrait */}
+        <div className="absolute left-1/2 -translate-x-1/2 z-10 w-[325px] max-w-[92vw] sm:w-[420px] md:w-[500px] lg:w-[600px] top-1/2 -translate-y-1/2 sm:top-auto sm:translate-y-0 sm:-bottom-3 pointer-events-none">
+          <FadeIn delay={0.6} y={30}>
+            <InteractivePuppyHero src={HERO_PORTRAIT_URL} />
+          </FadeIn>
+        </div>
+
+        {/* Bottom bar */}
+        <div className="px-6 md:px-10 pb-7 sm:pb-8 md:pb-10 flex justify-between items-end relative z-20 mt-auto">
+          <FadeIn delay={0.35} y={20}>
+            <p
+              className="text-[#202B3C] font-light uppercase tracking-[0.08em] leading-snug max-w-[175px] sm:max-w-[240px] md:max-w-[280px]"
+              style={{ fontSize: 'clamp(0.75rem, 1.3vw, 1.25rem)' }}
+            >
+              curated tech, gaming &amp; lifestyle essentials
+            </p>
+          </FadeIn>
+
+          <FadeIn delay={0.5} y={20}>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setCartOpen(true)}
+                aria-label={`Abrir carrito, ${cartCount} artículos`}
+                className="relative inline-flex items-center justify-center rounded-full border-2 border-[#2563EB] bg-[#FFFFFF]/85 backdrop-blur-sm text-[#2563EB] h-10 w-10 sm:h-11 sm:w-11 hover:bg-[#2563EB] hover:text-[#FFFFFF] transition-colors duration-200 cursor-pointer"
+              >
+                <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5" />
+                {cartCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-[#2563EB] text-[#FFFFFF] text-[10px] font-bold flex items-center justify-center ring-2 ring-[#FFFFFF]">
+                    {cartCount}
+                  </span>
+                )}
+              </button>
+              <ContactButton onClick={() => setContactOpen(true)} />
+            </div>
+          </FadeIn>
+        </div>
+      </section>
+
+      {/* 2. MARQUEE SECTION */}
+      <section
+        ref={marqueeRef}
+        aria-label="Motion showcase marquee"
+        className="bg-[#DCE5F0] pt-24 sm:pt-32 md:pt-40 pb-10 overflow-hidden"
+      >
+        <div className="flex flex-col gap-3">
+          {/* Row 1: moves RIGHT */}
+          <div
+            className="flex gap-3 w-max"
+            style={{
+              transform: `translateX(${marqueeOffset - 200}px)`,
+              willChange: 'transform',
             }}
           >
-            Explorar
-          </a>
-        </div>
-      </header>
-
-      {/* SECTION 1: HERO 3D SHOPIFY CAROUSEL */}
-      <section id="flavors" ref={flavorsRef}>
-        <div className="reveal" ref={revealRef} />
-        <div className={`rings${heroEntered ? ' in' : ''}`} />
-
-        {shopifyLoading && (
-          <div className="hero-loading" role="status">
-            Cargando {storeName} desde Shopify...
-          </div>
-        )}
-
-        {!shopifyLoading && shopifyError && storeItems.length === 0 && (
-          <div className="hero-error" role="alert">
-            <span>{shopifyError}</span>
-            <button
-              type="button"
-              className="shop-retry"
-              onClick={() => void fetchShopifyCatalog()}
-            >
-              Reintentar
-            </button>
-          </div>
-        )}
-
-        <div className="bits" aria-hidden="true">
-          {HERO_BITS_SPEC.map((b, i) => {
-            const imgUrl =
-              activeGallery.length > 0
-                ? activeGallery[b.offset % activeGallery.length]
-                : undefined;
-            const hideOnPhone = !b.mobileKeep;
-            return (
+            {row1Gifs.map((src, idx) => (
               <div
-                key={i}
-                ref={(el) => {
-                  bitRefs.current[i] = el;
-                }}
-                className={`bit${hideOnPhone ? ' max-[819px]:hidden' : ''}`}
-                style={{
-                  left: `${b.xFrac * 100}%`,
-                  top: `${b.yFrac * 100}%`,
-                  width: `calc(${b.size} * var(--bit-mul, 1) * var(--u))`,
-                  height: `calc(${b.size} * var(--bit-mul, 1) * var(--u))`,
-                  marginLeft: `calc(${-b.size * 0.5} * var(--bit-mul, 1) * var(--u))`,
-                  marginTop: `calc(${-b.size * 0.5} * var(--bit-mul, 1) * var(--u))`,
-                  transform: `rotate(${b.rot}deg)`,
-                  backgroundImage: imgUrl ? `url("${imgUrl}")` : undefined,
-                  visibility: imgUrl ? 'visible' : 'hidden',
-                }}
-              />
-            );
-          })}
-        </div>
+                key={`r1-${idx}`}
+                className="w-[420px] h-[270px] shrink-0 rounded-2xl overflow-hidden bg-[#202B3C]/10"
+              >
+                <img
+                  src={src}
+                  alt={`3D motion preview ${idx + 1}`}
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ))}
+          </div>
 
-        <div
-          className="arc"
-          ref={arcRef}
-          onPointerDown={handleArcPointerDown}
-          onPointerMove={handleArcPointerMove}
-          onPointerUp={(e) => finishArcPointer(e, false)}
-          onPointerCancel={(e) => finishArcPointer(e, true)}
-        />
-
-        <button
-          id="play"
-          type="button"
-          className={heroEntered && storeItems.length > 1 ? 'in' : undefined}
-          aria-label="Siguiente producto"
-          onClick={() => goTo(targetRef.current + 1)}
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <line x1="5" y1="12" x2="19" y2="12" />
-            <polyline points="13 6 19 12 13 18" />
-          </svg>
-        </button>
-
-        <h1
-          id="title"
-          ref={titleRef}
-          className="disp"
-          aria-live="polite"
-        />
-
-        <div id="count" ref={countRef} className={heroEntered ? 'in' : undefined}>
-          01
-        </div>
-
-        <button
-          id="auto"
-          type="button"
-          className={heroEntered && storeItems.length > 1 ? 'in' : undefined}
-          aria-pressed={autoplay}
-          onClick={() => {
-            lastInteractionRef.current = performance.now();
-            setAutoplay((a) => !a);
-          }}
-        >
-          <span className="ring" aria-hidden="true">
-            {autoplay ? (
-              <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor">
-                <rect x="2" y="1.5" width="2.8" height="9" rx="1.2" />
-                <rect x="7.2" y="1.5" width="2.8" height="9" rx="1.2" />
-              </svg>
-            ) : (
-              <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor">
-                <path d="M3 1.8l7.2 4.2L3 10.2z" />
-              </svg>
-            )}
-          </span>
-          <span className="lbl">AUTOPLAY</span>
-        </button>
-      </section>
-
-      {/* SECTION 2: PINNED SHOWCASE & 180° SPEC FLIP */}
-      <section id="inside" ref={insideRef}>
-        <div className="pin">
-          <div className="in-dark" ref={insideDarkRef} />
-          <div className="in-stage" ref={insideBackStageRef}>
-            <div className="in-num" ref={insideNumRef}>
-              01
-            </div>
-            <div id="inBar" ref={inBarRef} />
+          {/* Row 2: moves LEFT */}
+          <div
+            className="flex gap-3 w-max"
+            style={{
+              transform: `translateX(${-(marqueeOffset - 200)}px)`,
+              willChange: 'transform',
+            }}
+          >
+            {row2Gifs.map((src, idx) => (
+              <div
+                key={`r2-${idx}`}
+                className="w-[420px] h-[270px] shrink-0 rounded-2xl overflow-hidden bg-[#202B3C]/10"
+              >
+                <img
+                  src={src}
+                  alt={`3D studio preview ${idx + 12}`}
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* SECTION 2 FRONT LAYER */}
-      <div id="inFront" ref={insideFrontRef}>
-        <div className="in-stage" ref={insideFrontStageRef}>
-          <h2 className="disp in-head" ref={insideHeadRef}>
-            <span className="ln">DISEÑO</span>
-            <span className="ln">EN VIVO</span>
+      {/* 3. ABOUT SECTION */}
+      <section
+        id="about"
+        className="min-h-screen px-5 sm:px-8 md:px-10 py-20 relative flex flex-col items-center justify-center overflow-hidden"
+      >
+        {/* Top-left: Blue 3D Dog Bone */}
+        <FadeIn
+          delay={0.1}
+          x={-80}
+          y={0}
+          duration={0.9}
+          className="absolute top-[4%] left-[2%] sm:left-[3%] md:left-[5%] w-[108px] sm:w-[146px] md:w-[190px] pointer-events-none"
+        >
+          <AboutCornerProp
+            src={ABOUT_CORNER_PROPS.bone}
+            alt="Blue 3D dog bone"
+            floatDuration={5.2}
+            floatDelay={0.1}
+            rotateRange={[-3, 2]}
+          />
+        </FadeIn>
+
+        {/* Bottom-left: Blue 3D Paw Print */}
+        <FadeIn
+          delay={0.25}
+          x={-80}
+          y={0}
+          duration={0.9}
+          className="absolute bottom-[7%] left-[3%] sm:left-[6%] md:left-[9%] w-[104px] sm:w-[140px] md:w-[178px] pointer-events-none"
+        >
+          <AboutCornerProp
+            src={ABOUT_CORNER_PROPS.paw}
+            alt="Blue 3D paw print"
+            floatDuration={5.8}
+            floatDelay={0.5}
+            rotateRange={[-2.5, 2.5]}
+          />
+        </FadeIn>
+
+        {/* Top-right: Blue 3D Dog Collar */}
+        <FadeIn
+          delay={0.15}
+          x={80}
+          y={0}
+          duration={0.9}
+          className="absolute top-[4%] right-[2%] sm:right-[3%] md:right-[5%] w-[118px] sm:w-[158px] md:w-[205px] pointer-events-none"
+        >
+          <AboutCornerProp
+            src={ABOUT_CORNER_PROPS.collar}
+            alt="Blue 3D dog collar"
+            floatDuration={5.5}
+            floatDelay={0.3}
+            rotateRange={[2, -2.5]}
+          />
+        </FadeIn>
+
+        {/* Bottom-right: Blue 3D Doghouse */}
+        <FadeIn
+          delay={0.3}
+          x={80}
+          y={0}
+          duration={0.9}
+          className="absolute bottom-[7%] right-[3%] sm:right-[6%] md:right-[9%] w-[124px] sm:w-[164px] md:w-[210px] pointer-events-none"
+        >
+          <AboutCornerProp
+            src={ABOUT_CORNER_PROPS.doghouse}
+            alt="Blue 3D doghouse"
+            floatDuration={6.1}
+            floatDelay={0.7}
+            rotateRange={[1.5, -2]}
+          />
+        </FadeIn>
+
+        {/* Centered content */}
+        <div className="relative z-10 flex flex-col items-center">
+          <div className="flex flex-col items-center gap-10 sm:gap-14 md:gap-16">
+            <FadeIn delay={0} y={40}>
+              <h2
+                className="hero-heading font-black uppercase leading-none tracking-tight text-center"
+                style={{ fontSize: 'clamp(3rem, 12vw, 160px)' }}
+              >
+                About Us
+              </h2>
+            </FadeIn>
+
+            <AnimatedText paragraphs={ABOUT_PARAGRAPHS} />
+          </div>
+        </div>
+      </section>
+
+      {/* 4. SERVICES SECTION */}
+      <section
+        id="services"
+        className="bg-[#202B3C] rounded-t-[40px] sm:rounded-t-[50px] md:rounded-t-[60px] px-5 sm:px-8 md:px-10 py-20 sm:py-24 md:py-32"
+      >
+        <FadeIn delay={0} y={40}>
+          <h2
+            className="text-[#FFFFFF] font-black uppercase text-center leading-none tracking-tight mb-16 sm:mb-20 md:mb-28"
+            style={{ fontSize: 'clamp(3rem, 12vw, 160px)' }}
+          >
+            Services
           </h2>
+        </FadeIn>
 
-          <div className="in-icons">
-            <button
-              type="button"
-              className={`in-ico${insideStep === 0 ? ' active' : ''}`}
-              aria-label="Paso 1: Diseño en vivo"
-              onClick={() => scrollToInsideStep(0)}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              className={`in-ico${insideStep === 1 ? ' active' : ''}`}
-              aria-label="Paso 2: Datos reales"
-              onClick={() => scrollToInsideStep(1)}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect x="3" y="4" width="18" height="16" rx="2" />
-                <line x1="7" y1="9" x2="17" y2="9" />
-                <line x1="7" y1="13" x2="14" y2="13" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              className={`in-ico${insideStep === 2 ? ' active' : ''}`}
-              aria-label="Paso 3: Variantes"
-              onClick={() => scrollToInsideStep(2)}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="8" cy="8" r="3" />
-                <circle cx="16" cy="16" r="3" />
-                <line x1="16" y1="5" x2="16" y2="10" />
-                <line x1="8" y1="14" x2="8" y2="19" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              className={`in-ico${insideStep === 3 ? ' active' : ''}`}
-              aria-label="Paso 4: Disponibilidad"
-              onClick={() => scrollToInsideStep(3)}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-              </svg>
-            </button>
-          </div>
+        <div className="max-w-5xl mx-auto">
+          {SERVICES_LIST.map((srv, idx) => (
+            <FadeIn key={srv.num} delay={idx * 0.1} y={30}>
+              <div className="py-8 sm:py-10 md:py-12 border-t border-[#DCE5F0]/20 last:border-b flex flex-col md:flex-row md:items-center gap-4 md:gap-12">
+                <span
+                  className="font-black text-[#FFFFFF] leading-none shrink-0"
+                  style={{ fontSize: 'clamp(3rem, 10vw, 140px)' }}
+                >
+                  {srv.num}
+                </span>
 
-          <p className="in-cap" ref={insideCapRef}>
-            Catálogo oficial {storeName}.
-            <br />
-            Explora cada detalle en 3D.
-          </p>
+                <div className="flex flex-col gap-2">
+                  <h3
+                    className="text-[#FFFFFF] font-medium uppercase leading-tight"
+                    style={{ fontSize: 'clamp(1rem, 2.2vw, 2.1rem)' }}
+                  >
+                    {srv.name}
+                  </h3>
+                  <p
+                    className="text-[#DCE5F0]/75 font-light leading-relaxed max-w-2xl"
+                    style={{ fontSize: 'clamp(0.85rem, 1.6vw, 1.25rem)' }}
+                  >
+                    {srv.desc}
+                  </p>
+                </div>
+              </div>
+            </FadeIn>
+          ))}
         </div>
+      </section>
 
-        <div className="storm-layer" aria-hidden="true">
-          {stormPieces.map((_, i) => (
-            <div
-              key={i}
-              ref={(el) => {
-                stormBitRefs.current[i] = el;
-              }}
-              className="storm-bit"
+      {/* 5. PROJECTS SECTION (+ SHOPIFY LIVE STORE) */}
+      <section
+        id="projects"
+        className="bg-[#DCE5F0] rounded-t-[40px] sm:rounded-t-[50px] md:rounded-t-[60px] -mt-10 sm:-mt-12 md:-mt-14 relative z-10 px-5 sm:px-8 md:px-10 pt-20 sm:pt-24 md:pt-32 pb-24"
+      >
+        <FadeIn delay={0} y={40}>
+          <h2
+            className="hero-heading font-black uppercase text-center leading-none tracking-tight mb-12 sm:mb-16 md:mb-20"
+            style={{ fontSize: 'clamp(3rem, 12vw, 160px)' }}
+          >
+            Project
+          </h2>
+        </FadeIn>
+
+        <div className="flex flex-col gap-6 sm:gap-10">
+          {VESPER_PROJECTS.map((proj, idx) => (
+            <StickyProjectCard
+              key={proj.num}
+              project={proj}
+              index={idx}
+              totalCards={VESPER_PROJECTS.length}
+              onOpenProject={setActiveProject}
             />
           ))}
         </div>
-      </div>
 
-      {/* SECTION 3: SHOPIFY CATALOG (#shop) */}
-      <section
-        id="shop"
-        ref={shopRef}
-        className={shopRevealed ? 'revealed' : undefined}
-      >
-        <h2 className="disp shop-head">
-          <span className="reveal-line">
-            <span>EXPLORA</span>
-          </span>
-          <span className="reveal-line d2">
-            <span>{storeName.toUpperCase()}</span>
-          </span>
-        </h2>
+        {/* LIVE SHOPIFY CATALOG RESTYLED IN BLUE PALETTE */}
+        <div id="shop" className="max-w-6xl mx-auto pt-20 sm:pt-28">
+          <FadeIn delay={0} y={30}>
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b-2 border-[#202B3C]/15 pb-8">
+              <div>
+                <span className="text-xs sm:text-sm font-medium uppercase tracking-widest text-[#2563EB]">
+                  {storeName} — Shopify Storefront
+                </span>
+                <h2
+                  className="hero-heading font-black uppercase leading-[0.9] tracking-tight mt-2"
+                  style={{ fontSize: 'clamp(2.4rem, 7vw, 6rem)' }}
+                >
+                  Shop Collection
+                </h2>
+              </div>
 
-        <p className="shop-cap">
-          {`Productos reales de ${storeName}.\nStock, variantes y precios\nactualizados desde Shopify.`}
-        </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setCartOpen(true)}
+                  className="rounded-full border-2 border-[#2563EB] bg-[#FFFFFF]/80 text-[#2563EB] font-medium uppercase tracking-widest px-6 py-3 text-xs sm:text-sm hover:bg-[#2563EB] hover:text-[#FFFFFF] transition-colors duration-200 cursor-pointer inline-flex items-center gap-2"
+                >
+                  <ShoppingBag className="w-4 h-4" />
+                  <span>Cart ({cartCount})</span>
+                </button>
+              </div>
+            </div>
+          </FadeIn>
 
-        {!shopifyLoading && !shopifyError && shopifyCollections.length > 0 && (
-          <div className="shop-collections" role="tablist" aria-label="Colecciones de Shopify">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selectedCollection === 'all'}
-              className={`shop-col-btn${selectedCollection === 'all' ? ' active' : ''}`}
-              onClick={() => setSelectedCollection('all')}
+          {!shopifyLoading && !shopifyError && shopifyCollections.length > 0 && (
+            <div
+              className="flex flex-wrap gap-2 mt-8"
+              role="tablist"
+              aria-label="Colecciones de Shopify"
             >
-              Todas ({shopifyProducts.length})
-            </button>
-            {shopifyCollections.map((col) => (
               <button
-                key={col.id}
                 type="button"
                 role="tab"
-                aria-selected={selectedCollection === col.handle}
-                className={`shop-col-btn${selectedCollection === col.handle ? ' active' : ''}`}
-                onClick={() => setSelectedCollection(col.handle)}
+                aria-selected={selectedCollection === 'all'}
+                onClick={() => setSelectedCollection('all')}
+                className={`rounded-full px-5 py-2 text-xs sm:text-sm font-medium uppercase tracking-wider border-2 transition-colors cursor-pointer ${
+                  selectedCollection === 'all'
+                    ? 'bg-[#2563EB] border-[#2563EB] text-[#FFFFFF]'
+                    : 'bg-[#FFFFFF]/70 border-[#202B3C]/30 text-[#202B3C] hover:border-[#2563EB] hover:text-[#2563EB]'
+                }`}
               >
-                {col.title}
+                All ({shopifyProducts.length})
               </button>
-            ))}
-          </div>
-        )}
+              {shopifyCollections.map((col) => (
+                <button
+                  key={col.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedCollection === col.handle}
+                  onClick={() => setSelectedCollection(col.handle)}
+                  className={`rounded-full px-5 py-2 text-xs sm:text-sm font-medium uppercase tracking-wider border-2 transition-colors cursor-pointer ${
+                    selectedCollection === col.handle
+                      ? 'bg-[#2563EB] border-[#2563EB] text-[#FFFFFF]'
+                      : 'bg-[#FFFFFF]/70 border-[#202B3C]/30 text-[#202B3C] hover:border-[#2563EB] hover:text-[#2563EB]'
+                  }`}
+                >
+                  {col.title}
+                </button>
+              ))}
+            </div>
+          )}
 
-        {shopifyLoading ? (
-          <div className="shop-status" role="status">
-            <span>Cargando productos y colecciones reales desde Shopify...</span>
-          </div>
-        ) : shopifyError ? (
-          <div className="shop-status" role="alert">
-            <span>No se pudieron cargar los productos de Shopify: {shopifyError}</span>
-            <button
-              type="button"
-              className="shop-retry"
-              onClick={() => void fetchShopifyCatalog()}
+          {shopifyLoading ? (
+            <div
+              role="status"
+              className="mt-10 rounded-[32px] border-2 border-[#202B3C]/20 bg-[#FFFFFF]/60 p-8 text-center text-[#202B3C] font-medium uppercase tracking-wider text-sm"
             >
-              Reintentar
-            </button>
-          </div>
-        ) : (() => {
-          const visibleProducts =
-            selectedCollection === 'all'
-              ? shopifyProducts
-              : shopifyProducts.filter((p) =>
-                  p.collectionHandles.includes(selectedCollection),
-                );
-
-          if (visibleProducts.length === 0) {
-            return (
-              <div className="shop-status">
-                <span>
-                  No se encontraron productos publicados en Shopify para esta selección.
-                </span>
-              </div>
-            );
-          }
-
-          return (
-            <div className="cards" ref={cardsRef}>
+              Loading real Shopify catalog...
+            </div>
+          ) : shopifyError ? (
+            <div
+              role="alert"
+              className="mt-10 rounded-[32px] border-2 border-[#2563EB] bg-[#FFFFFF] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4"
+            >
+              <p className="text-sm sm:text-base text-[#202B3C] font-medium">
+                {shopifyError}
+              </p>
+              <LiveProjectButton
+                label="Retry"
+                onClick={() => void fetchShopifyCatalog()}
+              />
+            </div>
+          ) : visibleProducts.length === 0 ? (
+            <div className="mt-10 rounded-[32px] border-2 border-[#202B3C]/20 bg-[#FFFFFF]/60 p-8 text-center text-[#202B3C] font-medium">
+              No published Shopify products found for this collection.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-10">
               {visibleProducts.map((product, idx) => {
-                const paletteColor = getRecipeColor(idx);
                 const activeVariant =
                   product.variants.find((v) => v.id === selectedVariants[product.id]) ??
                   product.variants[0] ??
@@ -2380,489 +2001,639 @@ export default function App() {
                     product.variants[0].title !== 'Default Title');
 
                 return (
-                  <div
-                    key={product.id}
-                    ref={(el) => {
-                      cardRefs.current[idx] = el;
-                    }}
-                    className="card"
-                    style={{
-                      backgroundColor: paletteColor,
-                      transitionDelay: shopRevealed ? `${idx * 80}ms` : '0ms',
-                    }}
-                    onPointerMove={(e) => handleCardMove(idx, e)}
-                    onPointerLeave={() => handleCardLeave(idx)}
-                    onClick={() => handleCardPoke(idx)}
-                  >
-                    <h3 className="disp card-name" title={product.title}>
-                      {product.title}
-                    </h3>
-
-                    <div
-                      ref={(el) => {
-                        cardPkRefs.current[idx] = el;
-                      }}
-                      className="pk"
+                  <FadeIn key={product.id} delay={(idx % 3) * 0.08} y={24}>
+                    <article
+                      id={`shop-product-${product.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`}
+                      className="h-full rounded-[32px] border border-[#202B3C]/15 bg-[#FFFFFF] p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-[0_16px_40px_-20px_rgba(32,43,60,0.16)] hover:border-[#2563EB]/45 hover:shadow-[0_22px_48px_-18px_rgba(37,99,235,0.2)] transition-all duration-300"
                     >
-                      {safeImgUrl && !imgBroken ? (
-                        <img
-                          src={safeImgUrl}
-                          alt={displayImage?.altText || product.title}
-                          className="card-img"
-                          referrerPolicy="no-referrer"
-                          onError={() =>
-                            setFailedImages((prev) => ({
-                              ...prev,
-                              [product.id]: true,
-                            }))
-                          }
-                        />
-                      ) : (
-                        <div className="card-img-fallback">{product.title}</div>
-                      )}
-                    </div>
-
-                    <div className="card-meta">
-                      {product.description && (
-                        <p className="card-desc">{product.description}</p>
-                      )}
-
-                      {showVariants && (
-                        <div
-                          className="card-variants"
-                          role="group"
-                          aria-label={`Variantes de ${product.title}`}
-                        >
-                          {product.variants.map((variant) => {
-                            const selected = activeVariant?.id === variant.id;
-                            return (
-                              <button
-                                key={variant.id}
-                                type="button"
-                                className={`card-var-btn${selected ? ' active' : ''}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedVariants((prev) => ({
-                                    ...prev,
-                                    [product.id]: variant.id,
-                                  }));
-                                  setFailedImages((prev) => ({
-                                    ...prev,
-                                    [product.id]: false,
-                                  }));
-                                }}
-                              >
-                                {variant.title}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      <div className="card-price-row">
-                        <span>{formatMoney(price.amount, price.currencyCode)}</span>
-                        <div className="card-actions">
-                          <span className={`card-stock${isAvailable ? '' : ' out'}`}>
-                            {isAvailable ? 'Disponible' : 'Agotado'}
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-3">
+                          <span className="font-black text-2xl text-[#2563EB] leading-none">
+                            {String(idx + 1).padStart(2, '0')}
                           </span>
-                          <button
-                            type="button"
-                            className="card-focus-btn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              focusProductInHero(product.id);
-                            }}
+                          <span
+                            className={`text-xs uppercase tracking-widest font-medium px-3 py-1 rounded-full border ${
+                              isAvailable
+                                ? 'border-[#2563EB]/30 text-[#2563EB] bg-[#2563EB]/5'
+                                : 'border-[#202B3C]/20 text-[#202B3C]/50 line-through'
+                            }`}
                           >
-                            Ver 3D ↑
-                          </button>
-                          <button
-                            type="button"
-                            className="card-add-btn"
+                            {isAvailable ? 'Available' : 'Sold out'}
+                          </span>
+                        </div>
+
+                        <div className="w-full aspect-[4/3] rounded-[24px] overflow-hidden bg-[#DCE5F0]/35 border border-[#202B3C]/10 flex items-center justify-center p-4">
+                          {safeImgUrl && !imgBroken ? (
+                            <img
+                              src={safeImgUrl}
+                              alt={displayImage?.altText || product.title}
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                              onError={() =>
+                                setFailedImages((prev) => ({
+                                  ...prev,
+                                  [product.id]: true,
+                                }))
+                              }
+                              className="w-full h-full object-contain"
+                            />
+                          ) : (
+                            <span className="text-xs uppercase tracking-wider text-[#202B3C]/60 text-center">
+                              {product.title}
+                            </span>
+                          )}
+                        </div>
+
+                        <h3 className="mt-4 text-lg sm:text-xl font-bold uppercase tracking-tight text-[#202B3C] line-clamp-2">
+                          {product.title}
+                        </h3>
+
+                        {product.description && (
+                          <p className="mt-1.5 text-sm font-light text-[#202B3C]/75 line-clamp-2 leading-relaxed">
+                            {product.description}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col gap-4">
+                        {showVariants && (
+                          <div
+                            className="flex flex-wrap gap-1.5"
+                            role="group"
+                            aria-label={`Variants of ${product.title}`}
+                          >
+                            {product.variants.slice(0, 8).map((variant) => {
+                              const selected = activeVariant?.id === variant.id;
+                              return (
+                                <button
+                                  key={variant.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedVariants((prev) => ({
+                                      ...prev,
+                                      [product.id]: variant.id,
+                                    }));
+                                    setFailedImages((prev) => ({
+                                      ...prev,
+                                      [product.id]: false,
+                                    }));
+                                  }}
+                                  className={`rounded-full px-3 py-1 text-xs font-medium border transition-colors cursor-pointer ${
+                                    selected
+                                      ? 'bg-[#2563EB] border-[#2563EB] text-[#FFFFFF]'
+                                      : 'bg-[#DCE5F0]/40 border-[#202B3C]/30 text-[#202B3C] hover:border-[#2563EB] hover:text-[#2563EB]'
+                                  }`}
+                                >
+                                  {variant.title}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#202B3C]/15">
+                          <span className="text-lg sm:text-xl font-black text-[#2563EB]">
+                            {formatMoney(price.amount, price.currencyCode)}
+                          </span>
+
+                          <ContactButton
+                            label={
+                              addingKey === product.id
+                                ? 'Adding...'
+                                : isAvailable
+                                  ? 'Add to Cart'
+                                  : 'Sold Out'
+                            }
                             disabled={!isAvailable || !activeVariant || cartMutating}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleAddCardProduct(product, activeVariant, idx);
-                            }}
-                          >
-                            {addingKey === product.id
-                              ? 'Agregando...'
-                              : isAvailable
-                                ? 'Agregar'
-                                : 'Agotado'}
-                          </button>
+                            onClick={() => void handleAddProductToCart(product, activeVariant)}
+                            className="!px-6 !py-2.5 !text-xs"
+                          />
                         </div>
                       </div>
-                    </div>
-                  </div>
+                    </article>
+                  </FadeIn>
                 );
               })}
             </div>
-          );
-        })()}
+          )}
+        </div>
       </section>
 
-      {/* SECTION 4: DYNAMIC 3-PRODUCT COMBO BUILDER FROM SHOPIFY */}
-      <section
-        id="range"
-        ref={rangeRef}
-        className={rangeRevealed ? 'revealed' : undefined}
+      {/* FLOATING CART TRIGGER */}
+      <button
+        type="button"
+        onClick={() => setCartOpen(true)}
+        aria-label={`Open shopping cart, ${cartCount} items`}
+        className="fixed bottom-5 right-5 z-40 rounded-full border-2 border-[#FFFFFF] bg-[#2563EB] text-[#FFFFFF] px-4 py-2.5 shadow-[0_10px_28px_rgba(37,99,235,0.35)] hover:bg-[#202B3C] transition-colors duration-200 cursor-pointer inline-flex items-center gap-2 font-medium uppercase tracking-wider text-xs"
       >
-        <div className="range-left">
-          <h2 className="disp range-head">
-            <span className="reveal-line">
-              <span>ARMA TU</span>
-            </span>
-            <span className="reveal-line d2">
-              <span>
-                <span className="badge-3">3</span> PACK &amp;
-              </span>
-            </span>
-            <span className="reveal-line d2">
-              <span>COMBINA</span>
-            </span>
-          </h2>
+        <ShoppingBag className="w-4 h-4" />
+        <span>Cart ({cartCount})</span>
+      </button>
 
-          {builderProducts.length > 0 ? (
-            <div className="thumbs">
-              {builderProducts.map((product, idx) => {
-                const imgUrl = product.images[0]?.url;
-                const safeImgUrl = isSafeHttpUrl(imgUrl) ? imgUrl : null;
-                const countInPack = slots.filter((s) => s === idx).length;
-                const shortName = shortenProductTitle(product.title, 2);
-                return (
-                  <button
-                    key={product.id}
-                    type="button"
-                    className="thumb"
-                    title={product.title}
-                    onClick={() => handlePickThumb(idx)}
-                  >
-                    <span
-                      className="thumb-box"
-                      style={{ backgroundColor: getRecipeColor(idx) }}
-                    >
-                      {safeImgUrl ? (
-                        <img
-                          src={safeImgUrl}
-                          alt={shortName}
-                          className="thumb-pk"
-                          referrerPolicy="no-referrer"
-                        />
-                      ) : (
-                        <span className="thumb-pk">{String(idx + 1).padStart(2, '0')}</span>
-                      )}
-                    </span>
-                    <span className="thumb-name">{shortName}</span>
-                    <span className={`thumb-mark${countInPack > 0 ? ' on' : ''}`}>
-                      {countInPack === 1 ? '✓' : countInPack > 1 ? countInPack : ''}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="in-cap static text-left mt-6">
-              {shopifyError
-                ? 'Conecta Shopify para armar tu combo.'
-                : 'Cargando productos reales de Shopify...'}
-            </p>
-          )}
-
-          <button
-            id="buy"
-            type="button"
-            disabled={(filledCount < 3 && !buyAdded) || cartMutating}
-            className={buyAdded ? 'added' : undefined}
-            onClick={() => void handleBuy3Pack()}
+      {/* PROJECT LIGHTBOX MODAL */}
+      <AnimatePresence>
+        {activeProject && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-[#202B3C]/70 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6"
+            onClick={() => setActiveProject(null)}
           >
-            {addingKey === 'combo-3pack' ? (
-              <span>Agregando combo...</span>
-            ) : buyAdded ? (
-              <span>Agregado al carrito</span>
-            ) : filledCount < 3 ? (
-              <>
-                <span>Elige {3 - filledCount} más</span>
-                {comboTotal.sum > 0 && (
-                  <span className="price">
-                    {formatMoney(String(comboTotal.sum), comboTotal.currency)}
+            <motion.div
+              initial={{ scale: 0.95, y: 20, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.96, y: 12, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-[40px] border-2 border-[#202B3C] bg-[#DCE5F0] p-6 sm:p-8 text-[#202B3C]"
+            >
+              <div className="flex items-start justify-between gap-4 pb-5 border-b border-[#202B3C]/15">
+                <div>
+                  <span className="text-xs uppercase tracking-widest text-[#2563EB] font-medium">
+                    {activeProject.num} / {activeProject.category}
                   </span>
-                )}
-              </>
-            ) : (
-              <>
-                <span>Agregar combo x3</span>
-                <span className="price">
-                  {formatMoney(String(comboTotal.sum), comboTotal.currency)}
-                </span>
-              </>
-            )}
-          </button>
-        </div>
-
-        <div
-          ref={glowRef}
-          className="glow"
-          style={{ '--g': glowColor } as React.CSSProperties}
-        >
-          {slots.map((prodIdx, slotIdx) => {
-            const product = prodIdx !== null ? builderProducts[prodIdx] : null;
-            const imgUrl = product?.images[0]?.url;
-            const safeImgUrl = isSafeHttpUrl(imgUrl) ? imgUrl : null;
-            const isFilled = Boolean(product);
-            return (
-              <div
-                key={slotIdx}
-                className={`slot slot-${slotIdx}${isFilled ? ' filled' : ''}`}
-              >
-                {product && safeImgUrl && (
-                  <img
-                    key={`${slotIdx}-${product.id}`}
-                    ref={(el) => {
-                      slotPkRefs.current[slotIdx] = el;
-                    }}
-                    src={safeImgUrl}
-                    alt={product.title}
-                    className="slot-pk"
-                    referrerPolicy="no-referrer"
-                  />
-                )}
+                  <h3 className="hero-heading text-3xl sm:text-4xl font-black uppercase mt-1">
+                    {activeProject.title}
+                  </h3>
+                </div>
                 <button
                   type="button"
-                  className="slot-x"
-                  aria-label={
-                    product
-                      ? `Quitar ${product.title} del espacio ${slotIdx + 1}`
-                      : `Espacio vacío ${slotIdx + 1}`
-                  }
-                  onClick={() => isFilled && handleRemoveSlot(slotIdx)}
+                  onClick={() => setActiveProject(null)}
+                  aria-label="Close project preview"
+                  className="rounded-full border-2 border-[#202B3C] bg-[#FFFFFF] p-2 hover:bg-[#2563EB] hover:border-[#2563EB] hover:text-[#FFFFFF] transition-colors cursor-pointer"
                 >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
+                  <X className="w-5 h-5" />
                 </button>
               </div>
-            );
-          })}
-        </div>
-      </section>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
+                {activeProject.images.map((img, i) => (
+                  <div
+                    key={i}
+                    className={`rounded-[28px] overflow-hidden bg-[#FFFFFF] ${
+                      i === 2 ? 'sm:col-span-2 aspect-[16/9]' : 'aspect-[4/3]'
+                    }`}
+                  >
+                    <img
+                      src={img}
+                      alt={`${activeProject.title} detail ${i + 1}`}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* CONTACT MODAL (LIQUID GLASS) */}
+      <AnimatePresence>
+        {contactOpen && (
+          <motion.div
+            id="contact"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-[#202B3C]/45 backdrop-blur-md flex items-center justify-center p-4"
+            onClick={() => setContactOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.94, y: 20, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.96, y: 12, opacity: 0 }}
+              transition={{ type: 'spring', damping: 26, stiffness: 300 }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative overflow-hidden w-full max-w-lg rounded-[36px] p-6 sm:p-8 text-[#202B3C] bg-white/60 backdrop-blur-2xl backdrop-saturate-150 border border-white/85 ring-1 ring-inset ring-white/60 shadow-[0_32px_80px_-16px_rgba(32,43,60,0.32),0_10px_28px_rgba(37,99,235,0.18),inset_0_1.5px_1px_rgba(255,255,255,0.95)]"
+            >
+              {/* Liquid Glass specular highlight & diagonal sheen */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-[inherit] bg-gradient-to-br from-white/75 via-white/15 to-[#2563EB]/12"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-10 top-0 h-[2px] rounded-full bg-gradient-to-r from-transparent via-white to-transparent"
+              />
+
+              <div className="relative z-10">
+                <div className="flex items-start justify-between gap-4 mb-5">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.16em] text-[#2563EB] font-semibold">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      Gidy Store
+                    </span>
+                    <h3 className="text-3xl sm:text-4xl font-black uppercase tracking-tight text-[#2563EB] mt-1 leading-none">
+                      Contact Me
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setContactOpen(false)}
+                    aria-label="Close contact dialog"
+                    className="rounded-full border border-white/85 bg-white/65 backdrop-blur-md p-2 text-[#202B3C] shadow-sm hover:bg-[#2563EB] hover:border-[#2563EB] hover:text-[#FFFFFF] transition-colors cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* Direct Social & Messaging Channels */}
+                <div className="mb-6">
+                  <span className="block text-[11px] uppercase tracking-[0.14em] font-medium text-[#202B3C]/65 mb-2.5">
+                    Canales directos
+                  </span>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <a
+                      href="https://api.whatsapp.com/send?text=Hola%20Gidy%20Store%2C%20quisiera%20hacer%20una%20consulta."
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Contactar por WhatsApp"
+                      className="group rounded-2xl bg-[#2563EB] text-[#FFFFFF] px-3 py-2.5 shadow-[0_10px_22px_-6px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.28)] border border-white/25 hover:bg-[#202B3C] hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-center gap-2 text-xs font-medium tracking-wide"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="w-4 h-4 shrink-0 fill-current"
+                        aria-hidden="true"
+                      >
+                        <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.77 14.07c-.24.68-1.41 1.3-1.95 1.38-.51.08-1.15.11-1.86-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.29-5.06-4.49-.15-.2-1.21-1.61-1.21-3.07 0-1.46.76-2.18 1.03-2.48.27-.3.59-.38.79-.38.2 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.83 2.02.9 2.17.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.38-.45.51-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.06 1.14 1.01 2.09 1.33 2.39 1.48.3.15.48.13.66-.08.18-.2.75-.88.95-1.18.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.96.3.15.5.22.57.34.08.12.08.7-.16 1.38z" />
+                      </svg>
+                      <span>WhatsApp</span>
+                    </a>
+
+                    <a
+                      href="https://www.instagram.com/gidystore/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Seguir en Instagram"
+                      className="group rounded-2xl bg-[#2563EB] text-[#FFFFFF] px-3 py-2.5 shadow-[0_10px_22px_-6px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.28)] border border-white/25 hover:bg-[#202B3C] hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-center gap-2 text-xs font-medium tracking-wide"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="w-4 h-4 shrink-0 fill-none stroke-current"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                        <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                      </svg>
+                      <span>Instagram</span>
+                    </a>
+
+                    <a
+                      href="https://www.tiktok.com/@gidystore"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Seguir en TikTok"
+                      className="group rounded-2xl bg-[#2563EB] text-[#FFFFFF] px-3 py-2.5 shadow-[0_10px_22px_-6px_rgba(37,99,235,0.45),inset_0_1px_0_rgba(255,255,255,0.28)] border border-white/25 hover:bg-[#202B3C] hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-center gap-2 text-xs font-medium tracking-wide"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="w-4 h-4 shrink-0 fill-current"
+                        aria-hidden="true"
+                      >
+                        <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.81a8.26 8.26 0 0 0 4.76 1.5V6.86c-.34 0-.67-.06-1-.17z" />
+                      </svg>
+                      <span>TikTok</span>
+                    </a>
+                  </div>
+                </div>
+
+                {contactSent ? (
+                  <div className="py-8 text-center space-y-4 rounded-3xl bg-white/50 border border-white/80 p-6">
+                    <Mail className="w-10 h-10 mx-auto text-[#2563EB]" />
+                    <p className="text-lg font-bold uppercase">Message received</p>
+                    <p className="text-sm font-light text-[#202B3C]/75">
+                      Thanks for reaching out to Gidy Store. We&apos;ll reply shortly.
+                    </p>
+                    <LiveProjectButton
+                      label="Close"
+                      onClick={() => {
+                        setContactSent(false);
+                        setContactOpen(false);
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <form
+                    className="space-y-4 pt-4 border-t border-[#202B3C]/10"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      setContactSent(true);
+                      setContactForm({ name: '', email: '', message: '' });
+                    }}
+                  >
+                    <div>
+                      <label className="block text-[11px] uppercase tracking-[0.14em] font-medium text-[#202B3C]/75 mb-1.5">
+                        Name
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={contactForm.name}
+                        onChange={(e) =>
+                          setContactForm((f) => ({ ...f, name: e.target.value }))
+                        }
+                        placeholder="Your name"
+                        className="w-full rounded-2xl border border-white/85 bg-white/70 backdrop-blur-md px-4 py-3 text-sm text-[#202B3C] placeholder:text-[#202B3C]/45 shadow-[inset_0_1px_2px_rgba(32,43,60,0.06)] focus:border-[#2563EB] focus:bg-white/90 focus:ring-4 focus:ring-[#2563EB]/15 focus:outline-none transition-all"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase tracking-[0.14em] font-medium text-[#202B3C]/75 mb-1.5">
+                        Email
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={contactForm.email}
+                        onChange={(e) =>
+                          setContactForm((f) => ({ ...f, email: e.target.value }))
+                        }
+                        placeholder="you@email.com"
+                        className="w-full rounded-2xl border border-white/85 bg-white/70 backdrop-blur-md px-4 py-3 text-sm text-[#202B3C] placeholder:text-[#202B3C]/45 shadow-[inset_0_1px_2px_rgba(32,43,60,0.06)] focus:border-[#2563EB] focus:bg-white/90 focus:ring-4 focus:ring-[#2563EB]/15 focus:outline-none transition-all"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase tracking-[0.14em] font-medium text-[#202B3C]/75 mb-1.5">
+                        Message
+                      </label>
+                      <textarea
+                        required
+                        rows={3}
+                        value={contactForm.message}
+                        onChange={(e) =>
+                          setContactForm((f) => ({ ...f, message: e.target.value }))
+                        }
+                        placeholder="Questions about a product, order, or custom request..."
+                        className="w-full rounded-2xl border border-white/85 bg-white/70 backdrop-blur-md px-4 py-3 text-sm text-[#202B3C] placeholder:text-[#202B3C]/45 shadow-[inset_0_1px_2px_rgba(32,43,60,0.06)] focus:border-[#2563EB] focus:bg-white/90 focus:ring-4 focus:ring-[#2563EB]/15 focus:outline-none transition-all"
+                      />
+                    </div>
+                    <div className="pt-2 flex justify-end">
+                      <button
+                        type="submit"
+                        className="contact-pill-btn rounded-full px-10 py-3.5 text-xs sm:text-sm font-medium uppercase tracking-widest text-[#FFFFFF] cursor-pointer"
+                      >
+                        Send Inquiry
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* SHOPIFY CART DRAWER */}
-      <div
-        className={`cart-backdrop${cartOpen ? ' open' : ''}`}
-        aria-hidden={!cartOpen}
-        onClick={() => setCartOpen(false)}
-      />
-      <aside
-        id="cart-drawer"
-        className={`cart-drawer${cartOpen ? ' open' : ''}`}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Carrito de compras"
-        aria-hidden={!cartOpen}
-      >
-        <div className="cart-head">
-          <div className="cart-title-wrap">
-            <h2 className="disp cart-title">CARRITO</h2>
-            <span className="cart-count-pill">
-              {cartCount} {cartCount === 1 ? 'ítem' : 'ítems'}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="cart-close"
-            aria-label="Cerrar carrito"
-            onClick={() => setCartOpen(false)}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </div>
-
-        {cartError && (
-          <div className="cart-error" role="alert">
-            <span>{cartError}</span>
-            <button
-              type="button"
-              className="cart-error-dismiss"
-              aria-label="Cerrar mensaje de error"
-              onClick={() => setCartError(null)}
+      <AnimatePresence>
+        {cartOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setCartOpen(false)}
+              className="fixed inset-0 z-50 bg-[#202B3C]/55 backdrop-blur-sm"
+            />
+            <motion.aside
+              id="cart-drawer"
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', damping: 28, stiffness: 280 }}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Shopping Cart"
+              className="fixed top-0 right-0 bottom-0 z-50 w-full max-w-[440px] bg-[#DCE5F0] text-[#202B3C] border-l-2 border-[#202B3C] flex flex-col shadow-2xl"
             >
-              ✕
-            </button>
-          </div>
-        )}
-
-        <div className="cart-body">
-          {cartLoading ? (
-            <div className="cart-empty" role="status">
-              <p className="cart-empty-title">Recuperando tu carrito...</p>
-              <p className="cart-empty-sub">Conectando con Shopify Storefront.</p>
-            </div>
-          ) : !cart || cart.lines.length === 0 ? (
-            <div className="cart-empty">
-              <p className="cart-empty-title">Tu carrito está vacío</p>
-              <p className="cart-empty-sub">
-                Agrega productos reales del catálogo de {storeName} o arma tu Pack x3.
-              </p>
-              <button
-                type="button"
-                className="cart-empty-cta"
-                onClick={() => {
-                  setCartOpen(false);
-                  scrollToSection('shop');
-                }}
-              >
-                Explorar catálogo
-              </button>
-            </div>
-          ) : (
-            <ul className="cart-lines">
-              {cart.lines.map((line) => {
-                const lineImg =
-                  line.image && isSafeHttpUrl(line.image.url) ? line.image.url : null;
-                const showVariant =
-                  line.variantTitle && line.variantTitle !== 'Default Title';
-                return (
-                  <li key={line.id} className="cart-line">
-                    <div className="cart-line-thumb">
-                      {lineImg ? (
-                        <img
-                          src={lineImg}
-                          alt={line.image?.altText || line.productTitle}
-                          referrerPolicy="no-referrer"
-                        />
-                      ) : (
-                        <span className="cart-line-thumb-fb">
-                          {shortenProductTitle(line.productTitle, 1)}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="cart-line-info">
-                      <div className="cart-line-top">
-                        <div>
-                          <h3 className="cart-line-title">{line.productTitle}</h3>
-                          {showVariant && (
-                            <p className="cart-line-variant">{line.variantTitle}</p>
-                          )}
-                          <p className="cart-line-unit">
-                            {formatMoney(
-                              line.unitPrice.amount,
-                              line.unitPrice.currencyCode,
-                            )}{' '}
-                            c/u
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          className="cart-line-remove"
-                          disabled={cartMutating}
-                          aria-label={`Eliminar ${line.productTitle}`}
-                          onClick={() => void removeCartLine(line.id)}
-                        >
-                          Eliminar
-                        </button>
-                      </div>
-
-                      <div className="cart-line-bottom">
-                        <div className="cart-qty">
-                          <button
-                            type="button"
-                            className="cart-qty-btn"
-                            disabled={cartMutating}
-                            aria-label={`Disminuir cantidad de ${line.productTitle}`}
-                            onClick={() =>
-                              void updateCartLineQuantity(line.id, line.quantity - 1)
-                            }
-                          >
-                            −
-                          </button>
-                          <span className="cart-qty-val">{line.quantity}</span>
-                          <button
-                            type="button"
-                            className="cart-qty-btn"
-                            disabled={cartMutating || line.quantity >= 99}
-                            aria-label={`Aumentar cantidad de ${line.productTitle}`}
-                            onClick={() =>
-                              void updateCartLineQuantity(line.id, line.quantity + 1)
-                            }
-                          >
-                            +
-                          </button>
-                        </div>
-
-                        <span className="cart-line-sub">
-                          {formatMoney(
-                            line.subtotalAmount.amount,
-                            line.subtotalAmount.currencyCode,
-                          )}
-                        </span>
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-
-        {cart && cart.lines.length > 0 && (
-          <div className="cart-foot">
-            <div className="cart-summary-row">
-              <span>Subtotal</span>
-              <span>
-                {formatMoney(
-                  cart.cost.subtotalAmount.amount,
-                  cart.cost.subtotalAmount.currencyCode,
-                )}
-              </span>
-            </div>
-            {cart.cost.totalTaxAmount &&
-              Number(cart.cost.totalTaxAmount.amount) > 0 && (
-                <div className="cart-summary-row">
-                  <span>Impuestos</span>
-                  <span>
-                    {formatMoney(
-                      cart.cost.totalTaxAmount.amount,
-                      cart.cost.totalTaxAmount.currencyCode,
-                    )}
+              <div className="p-6 border-b border-[#202B3C]/15 bg-[#FFFFFF] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <h2 className="hero-heading text-2xl font-black uppercase leading-none">
+                    Cart
+                  </h2>
+                  <span className="rounded-full bg-[#2563EB] text-[#FFFFFF] px-3 py-1 text-xs font-medium uppercase tracking-wider">
+                    {cartCount} {cartCount === 1 ? 'item' : 'items'}
                   </span>
                 </div>
-              )}
-            <div className="cart-summary-total">
-              <span>Total estimado</span>
-              <span>
-                {formatMoney(
-                  cart.cost.totalAmount.amount,
-                  cart.cost.totalAmount.currencyCode,
-                )}
-              </span>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setCartOpen(false)}
+                  aria-label="Close cart"
+                  className="rounded-full border-2 border-[#202B3C] p-2 hover:bg-[#2563EB] hover:border-[#2563EB] hover:text-[#FFFFFF] transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
 
-            {isSafeHttpsUrl(cart.checkoutUrl) ? (
-              <a
-                href={cart.checkoutUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`cart-checkout-btn${cartMutating ? ' busy' : ''}`}
-                aria-disabled={cartMutating}
-                onClick={(e) => {
-                  if (cartMutating) e.preventDefault();
-                }}
-              >
-                {cartMutating ? 'Actualizando...' : 'Finalizar compra en Shopify →'}
-              </a>
-            ) : (
-              <button type="button" className="cart-checkout-btn" disabled>
-                Checkout no disponible
-              </button>
-            )}
-          </div>
+              {cartError && (
+                <div
+                  role="alert"
+                  className="mx-6 mt-4 rounded-2xl border border-[#2563EB] bg-[#2563EB]/10 px-4 py-3 text-xs sm:text-sm text-[#202B3C] flex items-start justify-between gap-2"
+                >
+                  <span>{cartError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setCartError(null)}
+                    aria-label="Dismiss error"
+                    className="cursor-pointer font-bold text-[#2563EB]"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
+              <div className="flex-1 overflow-y-auto p-6">
+                {cartLoading ? (
+                  <div className="h-full min-h-[240px] flex flex-col items-center justify-center text-center gap-2">
+                    <p className="font-bold uppercase text-lg">Loading cart...</p>
+                    <p className="text-sm font-light text-[#202B3C]/70">
+                      Syncing with Shopify Storefront.
+                    </p>
+                  </div>
+                ) : !cart || cart.lines.length === 0 ? (
+                  <div className="h-full min-h-[240px] flex flex-col items-center justify-center text-center gap-4">
+                    <p className="font-black uppercase text-xl">Your cart is empty</p>
+                    <p className="text-sm font-light text-[#202B3C]/75 max-w-[260px]">
+                      Add any product from the live Shopify collection below.
+                    </p>
+                    <LiveProjectButton
+                      label="Browse Shop"
+                      onClick={() => {
+                        setCartOpen(false);
+                        scrollToId('shop');
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <ul className="space-y-4">
+                    {cart.lines.map((line) => {
+                      const lineImg =
+                        line.image && isSafeHttpUrl(line.image.url)
+                          ? line.image.url
+                          : null;
+                      const showVariant =
+                        line.variantTitle && line.variantTitle !== 'Default Title';
+                      return (
+                        <li
+                          key={line.id}
+                          className="grid grid-cols-[76px_1fr] gap-4 pb-4 border-b border-[#202B3C]/15 last:border-b-0"
+                        >
+                          <div className="w-[76px] h-[76px] rounded-2xl bg-[#FFFFFF] border border-[#202B3C]/15 p-1.5 flex items-center justify-center overflow-hidden">
+                            {lineImg ? (
+                              <img
+                                src={lineImg}
+                                alt={line.image?.altText || line.productTitle}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-contain"
+                              />
+                            ) : (
+                              <span className="text-[10px] uppercase text-center text-[#202B3C]/60">
+                                {line.productTitle}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex flex-col justify-between gap-2 min-w-0">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <h3 className="text-sm font-bold uppercase leading-snug text-[#202B3C] truncate">
+                                  {line.productTitle}
+                                </h3>
+                                {showVariant && (
+                                  <p className="text-xs text-[#202B3C]/65 mt-0.5">
+                                    {line.variantTitle}
+                                  </p>
+                                )}
+                                <p className="text-xs font-medium text-[#202B3C]/75 mt-0.5">
+                                  {formatMoney(
+                                    line.unitPrice.amount,
+                                    line.unitPrice.currencyCode,
+                                  )}{' '}
+                                  ea
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={cartMutating}
+                                onClick={() => void removeCartLine(line.id)}
+                                aria-label={`Remove ${line.productTitle}`}
+                                className="text-[#202B3C]/60 hover:text-[#2563EB] transition-colors cursor-pointer disabled:opacity-40"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="inline-flex items-center rounded-full border border-[#202B3C]/40 bg-[#FFFFFF] h-8">
+                                <button
+                                  type="button"
+                                  disabled={cartMutating}
+                                  onClick={() =>
+                                    void updateCartLineQuantity(line.id, line.quantity - 1)
+                                  }
+                                  aria-label={`Decrease quantity of ${line.productTitle}`}
+                                  className="w-8 h-full inline-flex items-center justify-center cursor-pointer disabled:opacity-35"
+                                >
+                                  <Minus className="w-3.5 h-3.5" />
+                                </button>
+                                <span className="min-w-6 text-center text-xs font-bold">
+                                  {line.quantity}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={cartMutating || line.quantity >= 99}
+                                  onClick={() =>
+                                    void updateCartLineQuantity(line.id, line.quantity + 1)
+                                  }
+                                  aria-label={`Increase quantity of ${line.productTitle}`}
+                                  className="w-8 h-full inline-flex items-center justify-center cursor-pointer disabled:opacity-35"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+
+                              <span className="text-sm font-black text-[#2563EB]">
+                                {formatMoney(
+                                  line.subtotalAmount.amount,
+                                  line.subtotalAmount.currencyCode,
+                                )}
+                              </span>
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+
+              {cart && cart.lines.length > 0 && (
+                <div className="p-6 border-t border-[#202B3C]/15 bg-[#FFFFFF] space-y-2.5">
+                  <div className="flex items-center justify-between text-xs uppercase tracking-wider text-[#202B3C]/75">
+                    <span>Subtotal</span>
+                    <span>
+                      {formatMoney(
+                        cart.cost.subtotalAmount.amount,
+                        cart.cost.subtotalAmount.currencyCode,
+                      )}
+                    </span>
+                  </div>
+                  {cart.cost.totalTaxAmount &&
+                    Number(cart.cost.totalTaxAmount.amount) > 0 && (
+                      <div className="flex items-center justify-between text-xs uppercase tracking-wider text-[#202B3C]/75">
+                        <span>Taxes</span>
+                        <span>
+                          {formatMoney(
+                            cart.cost.totalTaxAmount.amount,
+                            cart.cost.totalTaxAmount.currencyCode,
+                          )}
+                        </span>
+                      </div>
+                    )}
+                  <div className="flex items-center justify-between pt-2 border-t border-[#202B3C]/15 text-base font-black uppercase">
+                    <span>Estimated Total</span>
+                    <span className="text-[#2563EB]">
+                      {formatMoney(
+                        cart.cost.totalAmount.amount,
+                        cart.cost.totalAmount.currencyCode,
+                      )}
+                    </span>
+                  </div>
+
+                  {isSafeHttpsUrl(cart.checkoutUrl) ? (
+                    <a
+                      href={cart.checkoutUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-disabled={cartMutating}
+                      onClick={(e) => {
+                        if (cartMutating) e.preventDefault();
+                      }}
+                      className={`contact-pill-btn mt-2 w-full rounded-full py-3.5 text-center text-xs sm:text-sm font-medium uppercase tracking-widest text-[#FFFFFF] inline-flex items-center justify-center gap-2 ${
+                        cartMutating ? 'opacity-55 pointer-events-none' : ''
+                      }`}
+                    >
+                      <span>{cartMutating ? 'Updating...' : 'Checkout on Shopify'}</span>
+                      <ArrowUpRight className="w-4 h-4" />
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      className="contact-pill-btn mt-2 w-full rounded-full py-3.5 text-xs uppercase tracking-widest text-white opacity-50"
+                    >
+                      Checkout Unavailable
+                    </button>
+                  )}
+                </div>
+              )}
+            </motion.aside>
+          </>
         )}
-      </aside>
-    </>
+      </AnimatePresence>
+    </div>
   );
 }

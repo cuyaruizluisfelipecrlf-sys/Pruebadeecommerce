@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import { spawn } from 'node:child_process';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +16,46 @@ import type {
   ShopifyShopInfo,
   ShopifyVariant,
 } from './src/types/shopify.ts';
+
+function runConvertCutout(inputBuf: Buffer): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('convert', [
+      '-',
+      '-resize',
+      '700x700>',
+      '-alpha',
+      'set',
+      '-bordercolor',
+      '#FFFFFF',
+      '-border',
+      '1x1',
+      '-fuzz',
+      '4.5%',
+      '-fill',
+      'none',
+      '-draw',
+      'color 0,0 floodfill',
+      '-shave',
+      '1x1',
+      '-trim',
+      '+repage',
+      'png:-',
+    ]);
+    const chunks: Buffer[] = [];
+    const errChunks: Buffer[] = [];
+    child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
+    child.stderr.on('data', (chunk: Buffer) => errChunks.push(chunk));
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (code === 0) {
+        resolve(Buffer.concat(chunks));
+      } else {
+        reject(new Error(Buffer.concat(errChunks).toString('utf8') || `convert exited with ${code}`));
+      }
+    });
+    child.stdin.end(inputBuf);
+  });
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1075,6 +1116,79 @@ async function createApp() {
       res.status(status).json({
         error: e.message || 'No se pudo eliminar el producto del carrito.',
         code,
+      });
+    }
+  });
+
+  const cutoutCache = new Map<string, Buffer>();
+
+  app.get('/api/shopify/cutout', async (req, res) => {
+    try {
+      const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+      if (!rawUrl) {
+        res.status(400).json({ error: 'Falta el parámetro url.', code: 'MISSING_URL' });
+        return;
+      }
+
+      let parsed: URL;
+      try {
+        parsed = new URL(rawUrl);
+      } catch {
+        res.status(400).json({ error: 'URL inválida.', code: 'INVALID_URL' });
+        return;
+      }
+
+      if (parsed.protocol !== 'https:' || parsed.hostname !== 'cdn.shopify.com') {
+        res.status(400).json({
+          error: 'Solo se permiten imágenes HTTPS de cdn.shopify.com.',
+          code: 'DISALLOWED_IMAGE_HOST',
+        });
+        return;
+      }
+
+      const normalizedUrl = parsed.toString();
+      const cached = cutoutCache.get(normalizedUrl);
+      if (cached) {
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        res.send(cached);
+        return;
+      }
+
+      const upstream = await fetch(normalizedUrl, {
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!upstream.ok) {
+        res.status(424).json({
+          error: 'No se pudo descargar la imagen de Shopify.',
+          code: 'UPSTREAM_IMAGE_ERROR',
+        });
+        return;
+      }
+
+      const arrayBuf = await upstream.arrayBuffer();
+      if (arrayBuf.byteLength > 15 * 1024 * 1024) {
+        res.status(413).json({ error: 'Imagen demasiado grande.', code: 'IMAGE_TOO_LARGE' });
+        return;
+      }
+
+      const inputBuf = Buffer.from(arrayBuf);
+      const stdout = await runConvertCutout(inputBuf);
+
+      if (cutoutCache.size >= 32) {
+        const firstKey = cutoutCache.keys().next().value;
+        if (firstKey) cutoutCache.delete(firstKey);
+      }
+      cutoutCache.set(normalizedUrl, stdout);
+
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.send(stdout);
+    } catch (err) {
+      console.error('[Shopify Cutout]', err instanceof Error ? err.message : 'Unknown error');
+      res.status(500).json({
+        error: 'No se pudo procesar el recorte transparente.',
+        code: 'CUTOUT_FAILED',
       });
     }
   });

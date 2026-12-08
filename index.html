@@ -1,25 +1,67 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Panda Pop — Tienda Oficial</title>
-    <meta name="description" content="Catálogo oficial de Panda Pop conectado en tiempo real con Shopify." />
-    <meta property="og:title" content="Panda Pop — Tienda Oficial" />
-    <meta property="og:description" content="Catálogo oficial de Panda Pop conectado en tiempo real con Shopify." />
+    <script>
+      (function () {
+        try {
+          var ownDesc = Object.getOwnPropertyDescriptor(window, 'fetch');
+          var protoDesc =
+            !ownDesc && window.Window && window.Window.prototype
+              ? Object.getOwnPropertyDescriptor(window.Window.prototype, 'fetch')
+              : null;
+          var desc = ownDesc || protoDesc;
+          if (desc && desc.get && !desc.set && desc.configurable) {
+            var currentFetch = window.fetch.bind(window);
+            Object.defineProperty(ownDesc ? window : window.Window.prototype, 'fetch', {
+              configurable: true,
+              enumerable: desc.enumerable,
+              get: function () {
+                return currentFetch;
+              },
+              set: function (nextFetch) {
+                if (typeof nextFetch === 'function') {
+                  currentFetch = nextFetch;
+                }
+              },
+            });
+          }
+        } catch (_) {}
+
+        window.addEventListener(
+          'error',
+          function (event) {
+            var filename = (event && event.filename) || '';
+            var stack = (event && event.error && event.error.stack) || '';
+            if (
+              filename.indexOf('chrome-extension://') === 0 ||
+              stack.indexOf('chrome-extension://') !== -1
+            ) {
+              event.preventDefault();
+              if (typeof event.stopImmediatePropagation === 'function') {
+                event.stopImmediatePropagation();
+              }
+            }
+          },
+          true
+        );
+      })();
+    </script>
+    <title>Gidy Store</title>
+    <meta name="description" content="Gidy Store — Curated tech, gaming & lifestyle essentials." />
+    <meta property="og:title" content="Gidy Store" />
+    <meta property="og:description" content="Gidy Store — Curated tech, gaming & lifestyle essentials." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <script type="importmap">
-      {
-        "imports": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
-          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-        }
-      }
-    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
   </head>
-  <body class="locked">
-    <canvas id="gl" aria-hidden="true"></canvas>
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
