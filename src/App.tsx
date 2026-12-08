@@ -8,7 +8,6 @@ import {
 import type {
   ShopifyCart,
   ShopifyCartLineInput,
-  ShopifyCartResponse,
   ShopifyCatalogResponse,
   ShopifyCollection,
   ShopifyProduct,
@@ -34,7 +33,13 @@ import {
   mulberry32,
   shortenProductTitle,
 } from './woofleData';
-import { fetchShopifyCatalogDirect } from './shopifyClient';
+import {
+  addShopifyCartLinesDirect,
+  fetchShopifyCartDirect,
+  fetchShopifyCatalogDirect,
+  removeShopifyCartLinesDirect,
+  updateShopifyCartLinesDirect,
+} from './shopifyClient';
 
 const CART_STORAGE_KEY = 'pandapop_shopify_cart_id';
 
@@ -56,145 +61,6 @@ function isSafeHttpsUrl(url?: string | null): url is string {
   } catch {
     return false;
   }
-}
-
-function xhrRequest(
-  url: string,
-  init?: RequestInit,
-): Promise<{ status: number; ok: boolean; contentType: string; responseUrl: string; text: string }> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open((init?.method || 'GET').toUpperCase(), url, true);
-    xhr.withCredentials = true;
-    if (init?.headers && typeof init.headers === 'object' && !Array.isArray(init.headers)) {
-      for (const [k, v] of Object.entries(init.headers as Record<string, string>)) {
-        xhr.setRequestHeader(k, v);
-      }
-    }
-    xhr.timeout = 12000;
-    xhr.onload = () => {
-      resolve({
-        status: xhr.status,
-        ok: xhr.status >= 200 && xhr.status < 300,
-        contentType: xhr.getResponseHeader('content-type') || '',
-        responseUrl: xhr.responseURL || url,
-        text: xhr.responseText || '',
-      });
-    };
-    xhr.onerror = () => reject(new Error('Error de red al conectar con el servidor.'));
-    xhr.ontimeout = () => reject(new Error('Tiempo de espera agotado al conectar con el servidor.'));
-    xhr.send(typeof init?.body === 'string' ? init.body : null);
-  });
-}
-
-function describeHtmlApiResponse(status: number, responseUrl: string, html: string): string {
-  const host = typeof window !== 'undefined' ? window.location.hostname : '';
-  const isGithubPages = host.endsWith('github.io');
-  const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
-  const pageTitle = titleMatch ? titleMatch[1].trim() : '';
-
-  if (
-    responseUrl.includes('__cookie_check') ||
-    responseUrl.includes('applet-auth-bridge') ||
-    /cookie check/i.test(pageTitle)
-  ) {
-    return 'El navegador bloqueó las cookies de sesión en esta vista previa (frecuente en modo Incógnito). Permite las cookies del sitio o abre la URL directa de la app en una pestaña nueva.';
-  }
-
-  if (isGithubPages || status === 404) {
-    return 'Esta página está servida sin backend Express activo (por ejemplo, GitHub Pages estático), por lo que no existe la ruta /api/shopify/catalog. Ábrela desde el servidor Express en Google AI Studio o Cloud Run.';
-  }
-
-  if (/warming up|warmup/i.test(html) || /warming up/i.test(pageTitle)) {
-    return 'El servidor aún está iniciando. Espera unos segundos y presiona Reintentar.';
-  }
-
-  return `El servidor devolvió HTML (HTTP ${status}${pageTitle ? `: ${pageTitle}` : ''}) en lugar de JSON. Recarga la página o verifica que el backend Express esté ejecutándose.`;
-}
-
-async function apiRequestJson<T>(
-  url: string,
-  init?: RequestInit,
-  maxAttempts = 3,
-): Promise<{ status: number; ok: boolean; data: T }> {
-  let lastError: Error | null = null;
-
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    let status = 0;
-    let ok = false;
-    let contentType = '';
-    let responseUrl = url;
-    let text = '';
-
-    try {
-      const res = await fetch(url, {
-        ...init,
-        cache: 'no-store',
-        credentials: 'include',
-      });
-      status = res.status;
-      ok = res.ok;
-      contentType = res.headers.get('content-type') || '';
-      responseUrl = res.url || url;
-      text = await res.text();
-    } catch {
-      try {
-        const fallback = await xhrRequest(url, init);
-        status = fallback.status;
-        ok = fallback.ok;
-        contentType = fallback.contentType;
-        responseUrl = fallback.responseUrl;
-        text = fallback.text;
-      } catch (xhrErr) {
-        lastError =
-          xhrErr instanceof Error
-            ? xhrErr
-            : new Error('No se pudo conectar con el servidor.');
-        if (attempt < maxAttempts - 1) {
-          await new Promise((r) => window.setTimeout(r, 600 * (attempt + 1)));
-          continue;
-        }
-        throw lastError;
-      }
-    }
-
-    const trimmed = text.trimStart();
-    const lower = trimmed.slice(0, 64).toLowerCase();
-    const isHtml =
-      contentType.includes('text/html') ||
-      lower.startsWith('<!doctype') ||
-      lower.startsWith('<html') ||
-      lower.startsWith('<');
-
-    if (isHtml) {
-      const msg = describeHtmlApiResponse(status, responseUrl, text);
-      const isStaticOrCookieBlock =
-        status === 404 ||
-        (typeof window !== 'undefined' && window.location.hostname.endsWith('github.io')) ||
-        responseUrl.includes('__cookie_check') ||
-        responseUrl.includes('applet-auth-bridge');
-      if (!isStaticOrCookieBlock && attempt < maxAttempts - 1) {
-        lastError = new Error(msg);
-        await new Promise((r) => window.setTimeout(r, 700 * (attempt + 1)));
-        continue;
-      }
-      throw new Error(msg);
-    }
-
-    try {
-      const parsed = (trimmed ? JSON.parse(text) : {}) as T;
-      return { status, ok, data: parsed };
-    } catch {
-      lastError = new Error('Respuesta inválida del servidor.');
-      if (attempt < maxAttempts - 1) {
-        await new Promise((r) => window.setTimeout(r, 500));
-        continue;
-      }
-      throw lastError;
-    }
-  }
-
-  throw lastError ?? new Error('No se pudo conectar con Shopify.');
 }
 
 interface StormPiece {
@@ -915,22 +781,10 @@ export default function App() {
       setAddingKey(key);
       setCartError(null);
       try {
-        const { ok, data } = await apiRequestJson<Partial<ShopifyCartResponse> & { error?: string }>(
-          '/api/shopify/cart/lines',
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              cartId: cart?.id,
-              lines,
-            }),
-          },
-          1,
-        );
-        if (!ok || !data.cart) {
-          throw new Error(data?.error || 'No se pudo agregar el producto al carrito.');
-        }
-        persistCart(data.cart);
+        // Carrito directo a Shopify (sin Express): en GitHub Pages no existe
+        // /api/shopify/cart/lines, así que la mutación va por Storefront API.
+        const nextCart = await addShopifyCartLinesDirect(cart?.id, lines);
+        persistCart(nextCart);
         triggerBagBump();
         return true;
       } catch (err) {
@@ -953,28 +807,12 @@ export default function App() {
       setCartMutating(true);
       setCartError(null);
       try {
-        const { status, ok, data } = await apiRequestJson<
-          Partial<ShopifyCartResponse> & { error?: string }
-        >(
-          '/api/shopify/cart/lines',
-          {
-            method: 'DELETE',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              cartId: cart.id,
-              lineIds: [lineId],
-            }),
-          },
-          1,
-        );
-        if (!ok || !data.cart) {
-          if (status === 404) {
-            persistCart(null);
-          }
-          throw new Error(data?.error || 'No se pudo eliminar el producto del carrito.');
-        }
-        persistCart(data.cart);
+        const nextCart = await removeShopifyCartLinesDirect(cart.id, [lineId]);
+        persistCart(nextCart);
       } catch (err) {
+        if ((err as Error & { code?: string })?.code === 'CART_NOT_FOUND') {
+          persistCart(null);
+        }
         setCartError(
           err instanceof Error ? err.message : 'Error al eliminar el producto del carrito.',
         );
@@ -996,28 +834,14 @@ export default function App() {
       setCartMutating(true);
       setCartError(null);
       try {
-        const { status, ok, data } = await apiRequestJson<
-          Partial<ShopifyCartResponse> & { error?: string }
-        >(
-          '/api/shopify/cart/lines',
-          {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              cartId: cart.id,
-              lines: [{ id: lineId, quantity: clamped }],
-            }),
-          },
-          1,
-        );
-        if (!ok || !data.cart) {
-          if (status === 404) {
-            persistCart(null);
-          }
-          throw new Error(data?.error || 'No se pudo actualizar la cantidad.');
-        }
-        persistCart(data.cart);
+        const nextCart = await updateShopifyCartLinesDirect(cart.id, [
+          { id: lineId, quantity: clamped },
+        ]);
+        persistCart(nextCart);
       } catch (err) {
+        if ((err as Error & { code?: string })?.code === 'CART_NOT_FOUND') {
+          persistCart(null);
+        }
         setCartError(
           err instanceof Error ? err.message : 'Error al actualizar la cantidad.',
         );
@@ -1179,22 +1003,21 @@ export default function App() {
 
     let cancelled = false;
     setCartLoading(true);
-    apiRequestJson<Partial<ShopifyCartResponse> & { error?: string }>(
-      `/api/shopify/cart?id=${encodeURIComponent(savedId)}`,
-      undefined,
-      3,
-    )
-      .then(({ status, ok, data }) => {
-        if (!ok) {
-          throw new Error(data?.error || `Error ${status} al recuperar el carrito.`);
-        }
+    // Carrito directo a Shopify (sin Express): en GitHub Pages no existe
+    // /api/shopify/cart, así que la consulta va por Storefront API.
+    fetchShopifyCartDirect(savedId)
+      .then((savedCart) => {
         if (!cancelled) {
-          persistCart(data.cart ?? null);
+          persistCart(savedCart);
         }
       })
       .catch((err) => {
         if (!cancelled) {
-          if (err instanceof Error && /formato válido/i.test(err.message)) {
+          if (
+            err instanceof Error &&
+            (/formato válido/i.test(err.message) ||
+              (err as Error & { code?: string })?.code === 'INVALID_CART_ID')
+          ) {
             persistCart(null);
           }
           setCartError(
