@@ -29,16 +29,35 @@ import type {
   ShopifyVariant,
 } from './types/shopify';
 
+// Cliente directo a Shopify: en GitHub Pages no existe el backend Express
+// (server.ts), así que el catálogo y el carrito se consultan desde el
+// navegador con la Storefront API, usando el mismo shopifyClient.ts que ya
+// estaba en el repo.
+import {
+  addShopifyCartLinesDirect,
+  fetchShopifyCartDirect,
+  fetchShopifyCatalogDirect,
+  removeShopifyCartLinesDirect,
+  updateShopifyCartLinesDirect,
+} from './shopifyClient';
+
 const CART_STORAGE_KEY = 'pandapop_shopify_cart_id';
 
+// En GitHub Pages el sitio vive bajo /Pruebadeecommerce/, así que las rutas
+// de imágenes deben llevar el base del build (import.meta.env.BASE_URL),
+// que es /Pruebadeecommerce/ en Pages y / en dev/AI Studio. Con rutas
+// absolutas como /src/assets/... el navegador las buscaba en la raíz del
+// dominio y daban 404: por eso no se veían el perro ni los iconos de About.
+const ASSET_BASE = import.meta.env.BASE_URL;
+
 const HERO_PORTRAIT_URL =
-  '/src/assets/images/schnauzer_puppy_eyebase_1796695212181.png';
+  `${ASSET_BASE}src/assets/images/schnauzer_puppy_eyebase_1796695212181.png`;
 
 const ABOUT_CORNER_PROPS = {
-  bone: '/src/assets/images/about_prop_bone.png',
-  paw: '/src/assets/images/about_prop_paw.png',
-  collar: '/src/assets/images/about_prop_collar.png',
-  doghouse: '/src/assets/images/about_prop_doghouse.png',
+  bone: `${ASSET_BASE}src/assets/images/about_prop_bone.png`,
+  paw: `${ASSET_BASE}src/assets/images/about_prop_paw.png`,
+  collar: `${ASSET_BASE}src/assets/images/about_prop_collar.png`,
+  doghouse: `${ASSET_BASE}src/assets/images/about_prop_doghouse.png`,
 } as const;
 
 const MARQUEE_GIFS = [
@@ -1330,12 +1349,9 @@ export default function App() {
     setShopifyLoading(true);
     setShopifyError(null);
     try {
-      const { status, ok, data } = await apiRequestJson<
-        Partial<ShopifyCatalogResponse> & { error?: string }
-      >('/api/shopify/catalog', undefined, 3);
-      if (!ok) {
-        throw new Error(data?.error || `Error ${status} al consultar Shopify.`);
-      }
+      // Directo a Shopify desde el navegador: en GitHub Pages no existe
+      // /api/shopify/catalog (lo sirve server.ts con Express).
+      const data = await fetchShopifyCatalogDirect();
       const shop = data.shop ?? null;
       const products = Array.isArray(data.products) ? data.products : [];
       const collections = Array.isArray(data.collections) ? data.collections : [];
@@ -1381,17 +1397,10 @@ export default function App() {
 
     let cancelled = false;
     setCartLoading(true);
-    apiRequestJson<Partial<ShopifyCartResponse> & { error?: string }>(
-      `/api/shopify/cart?id=${encodeURIComponent(savedId)}`,
-      undefined,
-      3,
-    )
-      .then(({ status, ok, data }) => {
-        if (!ok) {
-          throw new Error(data?.error || `Error ${status} al recuperar el carrito.`);
-        }
+    fetchShopifyCartDirect(savedId)
+      .then((restoredCart) => {
         if (!cancelled) {
-          persistCart(data.cart ?? null);
+          persistCart(restoredCart);
         }
       })
       .catch((err) => {
@@ -1420,22 +1429,9 @@ export default function App() {
       setAddingKey(key);
       setCartError(null);
       try {
-        const { ok, data } = await apiRequestJson<Partial<ShopifyCartResponse> & { error?: string }>(
-          '/api/shopify/cart/lines',
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              cartId: cart?.id,
-              lines,
-            }),
-          },
-          1,
-        );
-        if (!ok || !data.cart) {
-          throw new Error(data?.error || 'No se pudo agregar el producto al carrito.');
-        }
-        persistCart(data.cart);
+        // Directo a Shopify: si no hay carrito, addShopifyCartLinesDirect crea uno.
+        const updatedCart = await addShopifyCartLinesDirect(cart?.id, lines);
+        persistCart(updatedCart);
         return true;
       } catch (err) {
         const msg =
@@ -1457,27 +1453,8 @@ export default function App() {
       setCartMutating(true);
       setCartError(null);
       try {
-        const { status, ok, data } = await apiRequestJson<
-          Partial<ShopifyCartResponse> & { error?: string }
-        >(
-          '/api/shopify/cart/lines',
-          {
-            method: 'DELETE',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              cartId: cart.id,
-              lineIds: [lineId],
-            }),
-          },
-          1,
-        );
-        if (!ok || !data.cart) {
-          if (status === 404) {
-            persistCart(null);
-          }
-          throw new Error(data?.error || 'No se pudo eliminar el producto del carrito.');
-        }
-        persistCart(data.cart);
+        const updatedCart = await removeShopifyCartLinesDirect(cart.id, [lineId]);
+        persistCart(updatedCart);
       } catch (err) {
         setCartError(
           err instanceof Error ? err.message : 'Error al eliminar el producto del carrito.',
@@ -1500,27 +1477,10 @@ export default function App() {
       setCartMutating(true);
       setCartError(null);
       try {
-        const { status, ok, data } = await apiRequestJson<
-          Partial<ShopifyCartResponse> & { error?: string }
-        >(
-          '/api/shopify/cart/lines',
-          {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              cartId: cart.id,
-              lines: [{ id: lineId, quantity: clamped }],
-            }),
-          },
-          1,
-        );
-        if (!ok || !data.cart) {
-          if (status === 404) {
-            persistCart(null);
-          }
-          throw new Error(data?.error || 'No se pudo actualizar la cantidad.');
-        }
-        persistCart(data.cart);
+        const updatedCart = await updateShopifyCartLinesDirect(cart.id, [
+          { id: lineId, quantity: clamped },
+        ]);
+        persistCart(updatedCart);
       } catch (err) {
         setCartError(
           err instanceof Error ? err.message : 'Error al actualizar la cantidad.',
